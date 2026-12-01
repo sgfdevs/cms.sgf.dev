@@ -52,7 +52,7 @@ jobs:
       - docker
     # Temporarily disabled. Remove "false &&" when CMS deployment is ready.
     if: ${{ false && needs.release.outputs.new-release-published == 'true' }}
-    uses: glitchedmob/infra-gha/.github/workflows/kustomize-image-pr.yml@v0.11.3
+    uses: glitchedmob/infra-gha/.github/workflows/kustomize-image-pr.yml@v0.11.4
     with:
       deployment-repository: sgfdevs/infra-k8s-apps
       kustomization-path: src/k8s/apps/cms.sgf.dev/staging
@@ -72,7 +72,7 @@ jobs:
       - promote-staging
     # Temporarily disabled. Remove "false &&" when CMS deployment is ready.
     if: ${{ false && needs.release.outputs.new-release-published == 'true' }}
-    uses: glitchedmob/infra-gha/.github/workflows/kustomize-image-pr.yml@v0.11.3
+    uses: glitchedmob/infra-gha/.github/workflows/kustomize-image-pr.yml@v0.11.4
     with:
       deployment-repository: sgfdevs/infra-k8s-apps
       kustomization-path: src/k8s/apps/cms.sgf.dev/production
