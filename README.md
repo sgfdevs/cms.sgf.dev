@@ -1,6 +1,6 @@
-# Springfield Devs
+# Springfield Devs CMS
 
-This is the source code for [sgf.dev](https://sgf.dev), the Springfield Devs community website. It's built with [Umbraco](https://umbraco.com/) and ASP.NET Core.
+This repository contains the [Umbraco](https://umbraco.com/) CMS for [sgf.dev](https://sgf.dev). Releases publish the `ghcr.io/sgfdevs/cms.sgf.dev` image without deploying it to staging or production.
 
 ## Run the site locally
 
@@ -61,4 +61,4 @@ Run the [startup commands](#run-the-site-locally) again to create a fresh site.
 
 ## Contributing
 
-Found a bug or have an idea for the site? [Open an issue](https://github.com/sgfdevs/sgf.dev/issues) or send us a pull request.
+Found a bug or have an idea for the CMS? [Open an issue](https://github.com/sgfdevs/cms.sgf.dev/issues) or send us a pull request.
