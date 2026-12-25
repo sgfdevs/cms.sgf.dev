@@ -9,7 +9,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
-namespace SgfDevs.Dev.EventSync.Meetup;
+namespace SgfDevs.Events.Sync.Meetup;
 
 public class MeetupApiClient
 {

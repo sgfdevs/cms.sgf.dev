@@ -7,7 +7,7 @@ using Umbraco.Cms.Web.Common.PublishedModels;
 using Umbraco.Extensions;
 using Tag = Umbraco.Cms.Web.Common.PublishedModels.Tag;
 
-namespace SGFDevs.Dev;
+namespace SgfDevs.Members;
 
 public class DirectoryHelper
 {

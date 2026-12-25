@@ -6,7 +6,7 @@ using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 
-namespace SgfDevs.Dev;
+namespace SgfDevs.Newsletter;
 
 public class NewsletterHelper
 {

@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using SgfDevs.Dev.EventSync.Sessionize;
+using SgfDevs.Events.Sync.Sessionize;
 
-namespace SgfDevs.Dev.EventSync;
+namespace SgfDevs.Events.Sync;
 
 public class SessionizeSyncPlanner
 {

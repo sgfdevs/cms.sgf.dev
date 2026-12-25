@@ -7,7 +7,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SgfDevs.Dev.EventSync.Sessionize;
+using SgfDevs.Events.Sync.Sessionize;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Models;
@@ -16,7 +16,7 @@ using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
 using Umbraco.Extensions;
 
-namespace SgfDevs.Dev.EventSync;
+namespace SgfDevs.Events.Sync;
 
 public class SessionizeSpeakerMediaService
 {

@@ -1,6 +1,6 @@
 using System;
-using SgfDevs.Dev;
-using SgfDevs.Dev.EventSync;
+using SgfDevs.Events;
+using SgfDevs.Events.Sync;
 using Xunit;
 
 namespace SgfDevs.Tests;

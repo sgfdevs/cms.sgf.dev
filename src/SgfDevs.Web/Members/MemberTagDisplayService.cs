@@ -4,7 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using Umbraco.Cms.Web.Common.PublishedModels;
 
-namespace SgfDevs.Dev;
+namespace SgfDevs.Members;
 
 public class MemberTagDisplayService
 {

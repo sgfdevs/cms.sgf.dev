@@ -1,4 +1,4 @@
-namespace SgfDevs.Dev.EventSync;
+namespace SgfDevs.Events.Sync;
 
 public class EventSyncOptions
 {

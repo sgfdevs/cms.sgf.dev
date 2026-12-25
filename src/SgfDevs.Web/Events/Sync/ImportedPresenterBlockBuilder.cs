@@ -4,11 +4,11 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using SgfDevs.Dev.EventSync.Sessionize;
+using SgfDevs.Events.Sync.Sessionize;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Services;
 
-namespace SgfDevs.Dev.EventSync;
+namespace SgfDevs.Events.Sync;
 
 public class ImportedPresenterBlockBuilder
 {

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using SgfDevs.Dev.EventSync;
-using SgfDevs.Dev.EventSync.Sessionize;
+using SgfDevs.Events.Sync;
+using SgfDevs.Events.Sync.Sessionize;
 using Xunit;
 
 namespace SgfDevs.Tests;

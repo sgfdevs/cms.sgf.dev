@@ -1,6 +1,6 @@
 using System.IO;
 using System.Text;
-using SgfDevs.Dev.EventSync;
+using SgfDevs.Events.Sync;
 using Xunit;
 
 namespace SgfDevs.Tests;

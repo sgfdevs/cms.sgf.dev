@@ -7,11 +7,10 @@ using System.Threading.Tasks;
 using Umbraco.Cms.Core.Web;
 using Microsoft.Extensions.Logging;
 using Umbraco.Cms.Core;
-using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Web.Common.PublishedModels;
 
-namespace SGFDevs.Dev;
+namespace SgfDevs.Members;
 
 public class SGFMemberIndexComponent : IAsyncComponent
 {
@@ -80,13 +79,5 @@ public class SGFMemberIndexComponent : IAsyncComponent
         }
 
         return Task.CompletedTask;
-    }
-}
-
-public class ConfigureIndexComposer : IComposer
-{
-    public void Compose(IUmbracoBuilder builder)
-    {
-        builder.Components().Append<SGFMemberIndexComponent>();
     }
 }

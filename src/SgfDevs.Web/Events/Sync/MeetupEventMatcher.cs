@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
-using SgfDevs.Dev.EventSync.Meetup;
+using SgfDevs.Events.Sync.Meetup;
 
-namespace SgfDevs.Dev.EventSync;
+namespace SgfDevs.Events.Sync;
 
 public class MeetupEventMatcher
 {

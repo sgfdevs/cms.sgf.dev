@@ -1,11 +1,11 @@
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Mvc;
-using SGFDevs.Dev;
 using Examine;
-using SgfDevs.Dev;
+using Microsoft.AspNetCore.Mvc;
 using SgfDevs.Extensions;
+using SgfDevs.Members;
+using SgfDevs.Newsletter;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.IO;
