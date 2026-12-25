@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 using Umbraco.Cms.Core.Sync;
 using Umbraco.Cms.Infrastructure.BackgroundJobs;
 
-namespace SgfDevs.Dev.EventSync;
+namespace SgfDevs.Events.Sync;
 
 public class SessionizeEventSyncBackgroundJob : IRecurringBackgroundJob
 {

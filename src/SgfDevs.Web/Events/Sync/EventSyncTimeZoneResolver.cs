@@ -1,6 +1,6 @@
 using System;
 
-namespace SgfDevs.Dev.EventSync;
+namespace SgfDevs.Events.Sync;
 
 public static class EventSyncTimeZoneResolver
 {

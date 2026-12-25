@@ -3,7 +3,7 @@ using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Member = Umbraco.Cms.Web.Common.PublishedModels.Member;
 
-namespace SgfDevs.Dev;
+namespace SgfDevs.Members;
 
 public class MemberConverter
 {

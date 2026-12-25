@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using SgfDevs.Extensions;
+using SgfDevs.Members;
 using Umbraco.Cms.Web.Common.PublishedModels;
 
-namespace SgfDevs.Dev;
+namespace SgfDevs.Events;
 
 public class PresentationPresenterDisplayService
 {

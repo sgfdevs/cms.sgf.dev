@@ -3,11 +3,13 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SgfDevs;
 using SgfDevs.Configuration;
-using SgfDevs.Dev;
+using SgfDevs.HealthChecks;
+using SgfDevs.Newsletter;
 using Umbraco.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -20,6 +22,11 @@ else
 {
     builder.WebHost.UseSentry();
 }
+
+builder.Services.AddHealthChecks()
+    .AddCheck<ReadinessHealthCheck>("ready", tags: ["ready"]);
+builder.Services.Configure<SiteFeaturesOptions>(builder.Configuration.GetSection("SGFDevs:Site"));
+builder.Services.AddScoped<NewsletterHelper>();
 
 var app = await SgfApplication.CreateAsync(builder);
 

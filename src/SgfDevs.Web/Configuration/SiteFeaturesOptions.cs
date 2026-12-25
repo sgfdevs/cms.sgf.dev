@@ -1,4 +1,4 @@
-namespace SgfDevs.Dev;
+namespace SgfDevs.Configuration;
 
 public class SiteFeaturesOptions
 {
