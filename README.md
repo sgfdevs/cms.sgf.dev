@@ -37,6 +37,12 @@ On every startup, staging and production validate and import the schema bundled 
 
 Each environment keeps its own content, media and member accounts. Deployments don't import them. Never commit production data.
 
+## Delivery API
+
+The Local profile enables Umbraco's [Delivery API](http://127.0.0.1:15084/umbraco/delivery/api/v2/content/item/about/code-of-conduct). The [OpenAPI document](http://127.0.0.1:15084/umbraco/openapi/delivery.json) describes the installed schema. Use `contentType` to distinguish documents and blocks, and `mediaType` for media.
+
+On first startup, collection queries can return no results while Umbraco builds its index. You can still fetch individual pages by path.
+
 ## Running tests
 
 ```sh
