@@ -1,7 +1,7 @@
 using System;
 using Microsoft.Extensions.Options;
 
-namespace SgfDevs.Dev.EventSync;
+namespace SgfDevs.Events.Sync;
 
 internal sealed class EventSyncOptionsValidator : IValidateOptions<EventSyncOptions>
 {

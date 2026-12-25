@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace SgfDevs.Dev.EventSync.Meetup;
+namespace SgfDevs.Events.Sync.Meetup;
 
 public class MeetupApiAuthRequestDto
 {
