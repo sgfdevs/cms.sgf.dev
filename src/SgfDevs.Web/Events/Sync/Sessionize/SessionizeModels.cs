@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace SgfDevs.Dev.EventSync.Sessionize;
+namespace SgfDevs.Events.Sync.Sessionize;
 
 public class SessionizeSessionsGroupDto
 {

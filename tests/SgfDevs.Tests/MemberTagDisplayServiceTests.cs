@@ -1,4 +1,4 @@
-using SgfDevs.Dev;
+using SgfDevs.Members;
 using Xunit;
 
 namespace SgfDevs.Tests;

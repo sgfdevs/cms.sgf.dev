@@ -5,15 +5,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using SgfDevs.Dev;
-using SgfDevs.Dev.EventSync.Meetup;
-using SgfDevs.Dev.EventSync.Sessionize;
+using SgfDevs.Events.Sync.Meetup;
+using SgfDevs.Events.Sync.Sessionize;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
 
-namespace SgfDevs.Dev.EventSync;
+namespace SgfDevs.Events.Sync;
 
 public class SessionizeEventSyncService
 {
