@@ -4,22 +4,22 @@ $(function() {
     });
     
     $('.scroll_trigger').on('click', function () {
-        var scrollTrigger = $(this);
-        var screenWidth = $(window).width();
-        var scrollContainer = $('.scroll', scrollTrigger.parent());
-        var scrollContainerWidth = scrollContainer.prop('scrollWidth');
-        var scrollAmount = scrollTrigger.hasClass('scroll_right') ? 300 : -300;
-        var scrollContainerLeftPosition = scrollContainer.scrollLeft();
-        var firstScrollItem = $('.card:first-child');
+        let scrollTrigger = $(this);
+        let screenWidth = $(window).width();
+        let scrollContainer = $('.scroll', $(this).parent());
+        let scrollContainerWidth = scrollContainer[0].scrollWidth;
+        let scrollAmount = $(this).hasClass('scroll_right') ? 300 : -300;
+        let scrollContainerLeftPosition = scrollContainer.scrollLeft();
+        let firstScrollItem = $('.card:first-child');
         
         scrollContainer.css('scroll-snap-type', 'none');
         
         scrollContainer.stop().animate({scrollLeft: scrollContainerLeftPosition + scrollAmount}, 100, function () {
             scrollContainer.css('scroll-snap-type', 'x mandatory');
 
-            var scrollItemLeftPosition = Math.abs(firstScrollItem.offset().left) + screenWidth;
-            var endEdgeDiff = Math.abs(scrollItemLeftPosition - scrollContainerWidth) - 50;
-            var startingEdgeDiff = Math.abs(scrollItemLeftPosition - screenWidth) - 50;
+            let scrollItemLeftPosition = Math.abs(firstScrollItem.offset().left) + screenWidth;
+            let endEdgeDiff = Math.abs(scrollItemLeftPosition - scrollContainerWidth) - 50;
+            let startingEdgeDiff = Math.abs(scrollItemLeftPosition - screenWidth) - 50;
 
             $('.scroll_trigger').removeClass('disabled');
             
@@ -37,7 +37,8 @@ $(function() {
     });
 
     $('.checkbox_list input').change(function () {
-        var parent = $(this).closest('.checkbox_list');
+        let parent = $(this).closest('.checkbox_list');
+        let checkboxName = parent.data('name');
 
         var checkedItems = $('input:checked', parent).map(function (i, e) {
             return $(e).val();
@@ -47,7 +48,7 @@ $(function() {
     });
 
     $('.sgf_toggle input').change(function () {
-        var toggle = $(this);
+        let toggle = $(this);
 
         if (toggle.is(':checked')) {
             toggle.val('true');
@@ -81,54 +82,33 @@ $(function() {
         return re.test(email);
     };
 
-    var menu = $('#site-nav');
-    var menuToggle = $('.mobile-nav__toggle');
-    var dropdowns = menu.find('.nav-dropdown > button');
-
-    function closeMenu() {
-        menuToggle.attr('aria-expanded', 'false');
-        $('body').removeClass('mobile-nav-open');
-        dropdowns.attr('aria-expanded', 'false');
+    function toggleMobileNav() {
+        $('.nav-icon').first().toggleClass('open');
+        $('#mobile_nav').toggleClass('nav-hidden');
+        $('.mobile-nav__background').toggleClass('nav-hidden');
+        $('body').toggleClass('fixed');
     }
+    $('#mobile-nav-toggle').click(toggleMobileNav);
 
-    menuToggle.on('click', function () {
-        if (menuToggle.attr('aria-expanded') === 'true') {
-            closeMenu();
+    $('#mobile-nav-background').click(toggleMobileNav);
+
+    $('#mobile_nav_about').click(function () {
+        $('.mobile-nav__about').removeClass('nav-hidden');
+        $('#mobile-nav__about ul li:first-child').focus();
+    });
+
+    $('#mobile_nav_back').click(function () {
+        $('.mobile-nav__about').addClass('nav-hidden');
+        $('#mobile-nav ul li:first-child').focus();
+
+    });
+   
+    $('#search').click(function () {
+        $('#search_box').toggleClass('hide');
+        if ($('#search_box').hasClass('hide')) {
+             $('#search').focus();
         } else {
-            menuToggle.attr('aria-expanded', 'true');
-            $('body').addClass('mobile-nav-open');
-        }
-    });
-
-    dropdowns.on('click', function () {
-        var button = $(this);
-        button.attr('aria-expanded', button.attr('aria-expanded') === 'true' ? 'false' : 'true');
-    });
-
-    menu.on('click', 'a', closeMenu);
-
-    $(document).on('click focusin', function (event) {
-        if (menuToggle.attr('aria-expanded') !== 'true' && !dropdowns.is('[aria-expanded="true"]')) return;
-
-        var target = $(event.target);
-        if (!target.closest('#site-nav, .mobile-nav__toggle').length) {
-            closeMenu();
-            return;
-        }
-
-        var current = target.closest('.nav-dropdown').children('button');
-        dropdowns.not(current).attr('aria-expanded', 'false');
-    });
-
-    $(document).on('keydown', function (event) {
-        if (event.which !== 27 && event.key !== 'Escape') return;
-
-        var openDropdown = dropdowns.filter('[aria-expanded="true"]');
-        if (openDropdown.length) {
-            openDropdown.attr('aria-expanded', 'false').focus();
-        } else if (menuToggle.attr('aria-expanded') === 'true') {
-            closeMenu();
-            menuToggle.focus();
+            $('#search_box form input').focus();
         }
     });
 });
