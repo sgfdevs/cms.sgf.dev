@@ -8,8 +8,8 @@ public sealed class MembersComposer : IComposer
 {
     public void Compose(IUmbracoBuilder builder)
     {
-        builder.Services.AddScoped<MemberConverter>();
-        builder.Services.AddScoped<MemberTagDisplayService>();
+        builder.Services.AddSingleton<MemberConverter>();
+        builder.Services.AddSingleton<MemberTagDisplayService>();
         builder.Services.AddScoped<DirectoryHelper>();
         builder.Components().Append<SGFMemberIndexComponent>();
     }
