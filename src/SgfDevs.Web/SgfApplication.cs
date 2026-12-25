@@ -1,10 +1,8 @@
 using System;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.OpenApi;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
-using Microsoft.OpenApi;
 using SGFDevs.Controllers;
 using SgfDevs.Configuration;
 using SgfDevs.Dev;
@@ -53,18 +51,6 @@ public static class SgfApplication
         umbracoBuilder.SetServerRegistrar(new FixedServerRoleAccessor(serverRole));
         umbracoBuilder.Build();
 
-        builder.Services.Configure<OpenApiOptions>("delivery", options =>
-        {
-            options.AddDocumentTransformer((document, _, _) =>
-            {
-                // Umbraco 18.4 emits non-nullable references for fields it serializes as null.
-                AllowNullReference(document, "ApiBlockItemModel", "settings");
-                AllowNullReference(document, "IApiMediaWithCropsBaseModel", "focalPoint");
-                AllowNullReference(document, "IApiMediaWithCropsResponseBaseModel", "focalPoint");
-                return Task.CompletedTask;
-            });
-        });
-
         builder.Services.AddHealthChecks()
             .AddCheck<ReadinessHealthCheck>("ready", tags: ["ready"]);
         builder.Services.AddHttpClient();
@@ -98,18 +84,5 @@ public static class SgfApplication
         }
 
         return app;
-    }
-
-    private static void AllowNullReference(OpenApiDocument document, string model, string field)
-    {
-        if (document.Components?.Schemas?.TryGetValue(model, out var schema) == true &&
-            schema.Properties?.TryGetValue(field, out var property) == true &&
-            property is OpenApiSchemaReference)
-        {
-            schema.Properties[field] = new OpenApiSchema
-            {
-                OneOf = [property, new OpenApiSchema { Type = JsonSchemaType.Null }]
-            };
-        }
     }
 }
