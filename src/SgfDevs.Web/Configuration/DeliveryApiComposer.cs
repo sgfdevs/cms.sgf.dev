@@ -16,6 +16,7 @@ public sealed class DeliveryApiComposer : IComposer
             {
                 // ASP.NET Core OpenAPI 10 checks setters for nullability, but these properties are getter-only.
                 AllowNullReference(document, "ApiBlockItemModel", "settings");
+                AllowNullReference(document, "ApiLinkModel", "route");
                 AllowNullReference(document, "IApiMediaWithCropsBaseModel", "focalPoint");
                 AllowNullReference(document, "IApiMediaWithCropsResponseBaseModel", "focalPoint");
                 return Task.CompletedTask;
