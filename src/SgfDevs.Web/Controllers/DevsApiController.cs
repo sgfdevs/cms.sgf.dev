@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Examine;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using SgfDevs.Extensions;
 using SgfDevs.Members;
 using SgfDevs.Newsletter;
@@ -10,14 +13,19 @@ using SGFDevs.ViewModels;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Persistence.Repositories;
 using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
+using Umbraco.Cms.Infrastructure.Scoping;
 using Umbraco.Cms.Web.Common;
 using Umbraco.Cms.Web.Common.Filters;
-using Tag = Umbraco.Cms.Web.Common.PublishedModels.Tag;
 using Umbraco.Extensions;
+using Home = Umbraco.Cms.Web.Common.PublishedModels.Home;
+using Member = Umbraco.Cms.Web.Common.PublishedModels.Member;
+using MemberProfile = Umbraco.Cms.Web.Common.PublishedModels.MemberProfile;
+using Tag = Umbraco.Cms.Web.Common.PublishedModels.Tag;
 
 namespace SGFDevs.Controllers;
 
@@ -78,63 +86,91 @@ public class DevsApiController : Controller
         return skills.Select(x => string.IsNullOrEmpty(x.DisplayName) ? x.Name : x.DisplayName);
     }
 
-    [Route("api/directory/filters/skills")]
-    public IActionResult GetSkillsFilters()
+    [HttpGet("api/directory/filters/skills")]
+    public ActionResult<IEnumerable<SkillFilter>> GetSkillsFilters()
     {
-        var _skills = _directoryHelper.GetSkills().ToList();
-
-        var skills = from x in _skills
-            select new
-            {
-                name = string.IsNullOrEmpty(x.DisplayName) ? x.Name : x.DisplayName,
-                id = x.Id,
-                key = x.Key,
-                isActive = false
-            };
-
-        return Ok(skills.ToList());
+        return Ok(_directoryHelper.GetSkills().Select(skill =>
+            new SkillFilter(SkillLabel(skill), skill.Id, skill.Key, false)));
     }
 
-    [Route("api/directory/search")]
-    public IActionResult GetSearch()
+    [HttpGet("api/directory/search")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
+    public ActionResult<IEnumerable<DirectoryResult>> GetSearch(
+        [FromQuery] string[]? skills, [FromServices] ILogger<DevsApiController> logger)
     {
-        var memberResults = new List<DirectoryResult>();
+        var filters = ParseSkills(skills);
+        if (filters.Length == 0)
+            return Ok(BuildCards(PublicMembers(_directoryHelper.GetAllMembers()), 500));
 
-        // This is pretty much one massive brainstorm cluster eff at this point. Psh.
-        if (_examineManager.TryGetIndex(Constants.UmbracoIndexes.MembersIndexName, out var index))
+        int[] ids;
+        try
         {
-            var searcher = index.Searcher;
-            var skillsQs = HttpContext.Request.Query["skills"].ToString();
-            // Send back all the members if no params are set
-            if (string.IsNullOrEmpty(skillsQs))
-            {
-                var allMembers = _directoryHelper.GetAllMembers()
-                    .Select(BuildDirectoryResult)
-                    .OfType<DirectoryResult>();
+            if (!_examineManager.TryGetIndex(Constants.UmbracoIndexes.MembersIndexName, out var index))
+                return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
 
-                return Ok(allMembers);
-            }
-
-            // Otherwise hit Lucene/Examine
-            var skillsParam = skillsQs.Split(',');
-            var criteria = searcher.CreateQuery("member");
-            var query = criteria.GroupedOr(["nodeName", "skillKeys", "skillsTags", "skills", "skillIds"], skillsParam);
-            var results = query.Execute();
-
-            if (results.Any())
-            {
-                var ids = results.Select(result => int.Parse(result.Id)).ToArray();
-
-                var filteredMembers = _memberService.GetAllMembers(ids)
-                    .Select(BuildDirectoryResult)
-                    .OfType<DirectoryResult>()
-                    .OrderBy(m => m.Name);
-
-                return Ok(filteredMembers);
-            }
+            ids = index.Searcher.CreateQuery("member")
+                .GroupedOr(["nodeName", "skillKeys", "skillsTags", "skills", "skillIds"], filters)
+                .Execute()
+                .Select(result => int.Parse(result.Id))
+                .ToArray();
+        }
+        catch (Exception exception)
+        {
+            logger.LogError(exception, "Member index search failed");
+            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        return Ok(memberResults);
+        if (ids.Length == 0)
+            return Ok(Array.Empty<DirectoryResult>());
+
+        var members = PublicMembers(_memberService.GetAllMembers(ids)).OrderBy(member => member.Name);
+        return Ok(BuildCards(members, 500));
+    }
+
+    [HttpGet("api/directory/featured")]
+    public ActionResult<FeaturedMembers> GetFeatured()
+    {
+        var members = PublicMembers(_directoryHelper.GetAllMembers()).ToList();
+        return new FeaturedMembers(members.Count, BuildCards(members.GetDailyRandomItems(15), 250));
+    }
+
+    [HttpGet("api/members/{username}")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound, "application/problem+json")]
+    public ActionResult<MemberProfileResult> GetProfile(string? username,
+        [FromServices] IScopeProvider scopes, [FromServices] IMemberRepository repository)
+    {
+        if (!IsProfileUsername(username))
+            return Problem(statusCode: StatusCodes.Status404NotFound);
+
+        using var scope = scopes.CreateScope(autoComplete: true);
+        var query = scope.SqlContext.Query<IMember>()
+            .Where(m => m.PropertyTypeAlias == "username" && m.ShortStringPropertyValue == username);
+        var matches = PublicMembers(repository.Get(query))
+            .Where(m => string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase));
+        if (matches.Take(2).ToList() is not [var member])
+            return Problem(statusCode: StatusCodes.Status404NotFound);
+
+        return new MemberProfileResult(
+            $"{member.FirstName} {member.LastName}",
+            member.Name,
+            member.JobTitle,
+            $"{member.City}, {member.State}",
+            member.ProfileImage?.GetImageUrl(width: 800) ?? "/images/pipey.jpg",
+            _memberTagDisplayService.GetDisplayMemberTags(member),
+            (member.GetProperty("CreateDate")?.GetValue() as DateTime?)?.ToString("MMMM yyyy"),
+            member.AvailableForContractWork || member.AvailableForHire,
+            member.WebsiteUrl,
+            member.TwitterUrl,
+            member.LinkedInUrl,
+            member.FacebookUrl,
+            member.InstagramUrl,
+            member.YouTubeUrl,
+            member.AboutText?.ToHtmlString(),
+            member.SkillsTags?.OfType<Tag>()
+                .Select(skill => new ProfileSkill(SkillLabel(skill), skill.UrlSegment()))
+                .ToList() ?? []);
     }
 
     [Route("api/profile/image-process")]
@@ -195,19 +231,38 @@ public class DevsApiController : Controller
         return Ok();
     }
 
-    private DirectoryResult? BuildDirectoryResult(IMember umbracoMember)
-    {
-        var member = _memberConverter.FromMember(umbracoMember);
-        if (string.IsNullOrWhiteSpace(member?.Username))
-            return null;
+    internal static string[] ParseSkills(string[]? skills) =>
+        string.Join(',', skills ?? []).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
-        return new DirectoryResult
+    private static string SkillLabel(Tag skill) =>
+        string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName;
+
+    private IEnumerable<Member> PublicMembers(IEnumerable<IMember> members) =>
+        members.Where(member => member.IsApproved)
+            .Select(_memberConverter.FromMember)
+            .OfType<Member>()
+            .Where(member => !string.IsNullOrWhiteSpace(member.Username));
+
+    private IEnumerable<DirectoryResult> BuildCards(IEnumerable<Member> members, int width)
+    {
+        var root = _helper.ContentAtRoot().OfType<Home>().FirstOrDefault()
+            ?.Descendants<MemberProfile>().FirstOrDefault()?.Url();
+
+        return members.Select(member => new DirectoryResult
         {
             Name = member.Name,
             Location = $"{member.City}, {member.State}",
-            Image = member.ProfileImage?.GetImageUrl(width: 500) ?? "/images/pipey.jpg",
-            Url = "/member/" + member.Username,
+            Image = member.ProfileImage?.GetImageUrl(width) ?? "/images/pipey.jpg",
+            Url = ProfileUrl(root, member.Username),
             Tags = _memberTagDisplayService.GetDisplayMemberTags(member)
-        };
+        });
     }
+
+    internal static bool IsProfileUsername(string? username) =>
+        !string.IsNullOrEmpty(username) && username.All(char.IsAsciiLetterOrDigit);
+
+    internal static string? ProfileUrl(string? root, string? username) =>
+        string.IsNullOrWhiteSpace(root) || root == "#" || !IsProfileUsername(username)
+            ? null
+            : $"{root.TrimEnd('/')}/{username}";
 }
