@@ -27,6 +27,19 @@ public class RegistrationTests
     }
 
     [Theory]
+    [InlineData("  Ada@Example.test\t", "ada@example.test", true)]
+    [InlineData("ada@ ", "ada@", false)]
+    [InlineData("   ", "", false)]
+    public void RegistrationNormalizesTheStoredEmailBeforeValidation(string input, string expected, bool valid)
+    {
+        var registration = new RegisterModel { Email = input };
+        var context = new ValidationContext(registration) { MemberName = nameof(RegisterModel.Email) };
+
+        Assert.Equal(expected, registration.Email);
+        Assert.Equal(valid, Validator.TryValidateProperty(registration.Email, context, null));
+    }
+
+    [Theory]
     [InlineData(nameof(RegisterModel.FirstName), " ", "The First Name field is required.")]
     [InlineData(nameof(RegisterModel.LastName), "", "The Last Name field is required.")]
     [InlineData(nameof(RegisterModel.Email), "invalid", "The Email field is not a valid e-mail address.")]

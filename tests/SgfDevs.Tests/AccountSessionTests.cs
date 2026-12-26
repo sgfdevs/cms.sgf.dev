@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
+using SgfDevs.Members;
 using SGFDevs.ViewModels;
+using Umbraco.Cms.Core.Security;
 using Xunit;
 
 namespace SgfDevs.Tests;
@@ -25,6 +27,22 @@ public class AccountSessionTests
         Assert.Equal(2, session.GetPropertyCount());
         Assert.Equal("Ada Example", session.GetProperty("name").GetString());
         Assert.Equal("test-token", session.GetProperty("requestToken").GetString());
+    }
+
+    [Theory]
+    [InlineData(true, -1, true)]
+    [InlineData(true, 1, false)]
+    [InlineData(true, null, true)]
+    [InlineData(false, -1, false)]
+    public void SessionRequiresApprovalAndRejectsOnlyUnexpiredLockouts(
+        bool approved, int? minutesUntilExpiry, bool expected)
+    {
+        var identity = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", approved, "Ada");
+        identity.LockoutEnd = minutesUntilExpiry.HasValue
+            ? DateTimeOffset.UtcNow.AddMinutes(minutesUntilExpiry.Value)
+            : null;
+
+        Assert.Equal(expected, MemberAccess.CanUseSession(identity));
     }
 
     [Fact]

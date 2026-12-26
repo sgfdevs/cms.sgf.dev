@@ -1,16 +1,16 @@
 using System;
-using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using SgfDevs.Members;
 using SGFDevs.ViewModels;
+using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
-using Umbraco.Cms.Web.Common.Security;
 
 namespace SGFDevs.Controllers;
 
@@ -21,7 +21,8 @@ namespace SGFDevs.Controllers;
 public class AccountSessionController(
     IMemberManager members,
     IMemberService memberService,
-    IMemberSignInManager signIn,
+    IUmbracoMapper mapper,
+    SignInManager<MemberIdentityUser> signIn,
     IAntiforgery antiforgery) : ControllerBase
 {
     [HttpGet("session")]
@@ -44,12 +45,13 @@ public class AccountSessionController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> Login([FromBody] MemberLoginRequest request)
     {
-        var identity = await members.FindByNameAsync(request.Username.Trim());
-        var member = await GetApprovedMemberAsync(identity);
-        if (member != null)
+        var username = request.Username.Trim();
+        var candidate = await members.FindByNameAsync(username);
+        var member = await MemberAccess.GetApprovedIdentityAsync(memberService, mapper, candidate);
+        if (member != null && string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
         {
             var result = await signIn.PasswordSignInAsync(
-                request.Username, request.Password, isPersistent: true, lockoutOnFailure: false);
+                member, request.Password, isPersistent: true, lockoutOnFailure: false);
 
             if (result.Succeeded)
             {
@@ -84,7 +86,7 @@ public class AccountSessionController(
         }
 
         var identity = await members.GetCurrentMemberAsync();
-        var member = await GetApprovedMemberAsync(identity);
+        var member = await MemberAccess.GetSessionMemberAsync(memberService, mapper, identity);
         if (member == null)
         {
             // Umbraco's full sign-out also writes the security stamp using the cached identity.
@@ -92,17 +94,6 @@ public class AccountSessionController(
         }
 
         return member;
-    }
-
-    private async Task<IMember?> GetApprovedMemberAsync(MemberIdentityUser? identity)
-    {
-        if (identity == null)
-        {
-            return null;
-        }
-
-        var matches = await memberService.GetByKeysAsync([identity.Key]);
-        return matches.SingleOrDefault(member => member.IsApproved && !member.IsLockedOut);
     }
 
     private string GetRequestToken()

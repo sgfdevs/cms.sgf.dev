@@ -4,11 +4,12 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using SgfDevs.Members;
 using SgfDevs.Models;
+using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
-using Umbraco.Cms.Web.Common.Security;
 
 namespace SgfDevs.Controllers;
 
@@ -18,7 +19,8 @@ namespace SgfDevs.Controllers;
 [AutoValidateAntiforgeryToken]
 public sealed class RegistrationController(
     IMemberManager manager,
-    IMemberSignInManager signInManager,
+    SignInManager<MemberIdentityUser> signInManager,
+    IUmbracoMapper mapper,
     IMemberService members,
     ICoreScopeProvider scopes) : ControllerBase
 {
@@ -85,13 +87,19 @@ public sealed class RegistrationController(
             }
         }
 
-        var registered = await manager.FindByIdAsync(identity.Id);
-        if (registered is not { IsApproved: true })
+        var registered = await MemberAccess.GetApprovedIdentityAsync(members, mapper, identity);
+        if (!MemberAccess.CanUseSession(registered))
         {
             return RegistrationError(RegistrationFailed);
         }
 
-        await signInManager.SignInAsync(registered, isPersistent: true);
+        var result = await signInManager.PasswordSignInAsync(
+            registered, model.Password, isPersistent: true, lockoutOnFailure: false);
+        if (!result.Succeeded)
+        {
+            return RegistrationError(RegistrationFailed);
+        }
+
         return NoContent();
     }
 

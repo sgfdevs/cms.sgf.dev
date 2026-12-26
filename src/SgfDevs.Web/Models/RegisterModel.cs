@@ -14,7 +14,11 @@ public sealed class RegisterModel
 
     [Required]
     [EmailAddress]
-    public string Email { get; set; } = string.Empty;
+    public string Email
+    {
+        get;
+        set => field = value?.ToLower().Trim() ?? string.Empty;
+    } = string.Empty;
 
     [Required]
     [RegularExpression("^[a-zA-Z0-9]*$", ErrorMessage = "Only alpha numeric characters allowed.")]
