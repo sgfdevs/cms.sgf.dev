@@ -29,7 +29,9 @@ internal static class LocalSeeder
         UploadMedia(provider.GetRequiredService<MediaFileManager>());
         await ImportContentAsync(provider.GetRequiredService<ISyncService>());
         if (!content.GetRootContent().Any(item => item.ContentType.Alias == SiteSettings.ModelTypeAlias && item.Published))
+        {
             throw new InvalidOperationException("uSync did not publish Site Settings. Check the import log.");
+        }
 
         await CreateMembersAsync(provider);
         ScheduleDevNight(content);
@@ -42,7 +44,9 @@ internal static class LocalSeeder
         var results = await sync.StartupImportAsync([Path.GetFullPath("uSync")], false,
             new SyncHandlerOptions { Group = "Content" });
         if (results.ContainsErrors())
+        {
             throw new InvalidOperationException($"Sample import failed with {results.CountErrors()} errors.");
+        }
     }
 
     private static void UploadMedia(MediaFileManager mediaFiles)
@@ -64,7 +68,9 @@ internal static class LocalSeeder
         var roles = provider.GetRequiredService<IMemberGroupService>();
         var group = await roles.CreateAsync(new MemberGroup { Name = "SGF Devs" });
         if (!group.Success)
+        {
             throw new InvalidOperationException("Could not create the local SGF Devs member group.");
+        }
 
         var members = provider.GetRequiredService<IMemberService>();
         var manager = provider.GetRequiredService<IMemberManager>();
@@ -100,7 +106,9 @@ internal static class LocalSeeder
                 ?? throw new InvalidOperationException($"Could not find the newly created member {profile.Username}.");
             if (!(await manager.AddPasswordAsync(identity, password)).Succeeded ||
                 !(await manager.AddToRolesAsync(identity, ["SGF Devs"])).Succeeded)
+            {
                 throw new InvalidOperationException($"Could not provision local member {profile.Username}. Check the password policy.");
+            }
         }
     }
 
@@ -108,12 +116,16 @@ internal static class LocalSeeder
     {
         var night = content.GetById(Guid.Parse("a53df819-a5b6-45d7-bde1-df67c760a258"));
         if (night?.Published != true)
+        {
             throw new InvalidOperationException("uSync did not publish the local Dev Night. Check the import log.");
+        }
 
         night.SetValue("date", DateTime.Today.AddDays(14).AddHours(18).AddMinutes(30));
         content.Save(night);
         if (!content.Publish(night, ["*"]).Success)
+        {
             throw new InvalidOperationException("Could not publish the upcoming Dev Night.");
+        }
     }
 
     private sealed record Profile(Guid Key, string Username, string FirstName, string LastName,
