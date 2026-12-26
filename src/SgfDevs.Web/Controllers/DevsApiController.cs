@@ -20,12 +20,9 @@ using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
 using Umbraco.Cms.Infrastructure.Scoping;
-using Umbraco.Cms.Web.Common;
 using Umbraco.Cms.Web.Common.Filters;
 using Umbraco.Extensions;
-using Home = Umbraco.Cms.Web.Common.PublishedModels.Home;
 using Member = Umbraco.Cms.Web.Common.PublishedModels.Member;
-using MemberProfile = Umbraco.Cms.Web.Common.PublishedModels.MemberProfile;
 using Tag = Umbraco.Cms.Web.Common.PublishedModels.Tag;
 
 namespace SGFDevs.Controllers;
@@ -36,7 +33,6 @@ public class DevsApiController : Controller
     private DirectoryHelper _directoryHelper;
     private IMemberService _memberService;
     private IExamineManager _examineManager;
-    private UmbracoHelper _helper;
     private IMemberManager _memberManager;
     private IMediaService _mediaService;
     private MediaFileManager _mediaFileManager;
@@ -52,7 +48,6 @@ public class DevsApiController : Controller
         DirectoryHelper directoryHelper,
         IMemberService memberService,
         IExamineManager examineManager,
-        UmbracoHelper helper,
         IMemberManager memberManager,
         IMediaService mediaService,
         MediaFileManager mediaFileManager,
@@ -67,7 +62,6 @@ public class DevsApiController : Controller
         _directoryHelper = directoryHelper;
         _memberService = memberService;
         _examineManager = examineManager;
-        _helper = helper;
         _memberManager = memberManager;
         _mediaService = mediaService;
         _mediaFileManager = mediaFileManager;
@@ -90,26 +84,17 @@ public class DevsApiController : Controller
     [HttpGet("api/directory/filters/skills")]
     public ActionResult<IEnumerable<SkillFilter>> GetSkillsFilters()
     {
-        return Ok(_directoryHelper.GetSkills().Select(skill =>
-            new SkillFilter(SkillLabel(skill), skill.Id, skill.Key, false)));
+        return Ok(_directoryHelper.GetSkills().Select(skill => new SkillFilter(skill.Id, SkillLabel(skill))));
     }
 
-    private const string DirectoryTotalHeader = "X-Directory-Total";
-
     [HttpGet("api/directory/search")]
-    [ProducesResponseType(StatusCodes.Status200OK, Description =
-        $"With includeTotal=true, the {DirectoryTotalHeader} header contains the unfiltered directory count, even when no skills match.")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
-    public ActionResult<IEnumerable<DirectoryResult>> GetSearch(
-        [FromQuery] string[]? skills, [FromServices] ILogger<DevsApiController> logger,
-        [FromQuery] bool includeTotal = false)
+    public ActionResult<DirectoryResponse> GetSearch(
+        [FromQuery] int[]? skills, [FromServices] ILogger<DevsApiController> logger)
     {
-        var filters = ParseSkills(skills);
-        if (filters.Length == 0)
-        {
-            var directory = PublicMembers(_directoryHelper.GetAllMembers()).ToList();
-            return SearchResults(Response.Headers, BuildCards(directory, 500), includeTotal ? directory.Count : null);
-        }
+        if (skills is not { Length: > 0 })
+            return DirectoryMembers(featured: false);
 
         int[] ids;
         try
@@ -117,8 +102,9 @@ public class DevsApiController : Controller
             if (!_examineManager.TryGetIndex(Constants.UmbracoIndexes.MembersIndexName, out var index))
                 return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
 
-            ids = index.Searcher.CreateQuery("member")
-                .GroupedOr(["nodeName", "skillKeys", "skillsTags", "skills", "skillIds"], filters)
+            var terms = SkillTerms(skills);
+            ids = terms.Length == 0 ? [] : index.Searcher.CreateQuery("member")
+                .GroupedOr(["skillIds"], terms)
                 .Execute()
                 .Select(result => int.Parse(result.Id))
                 .ToArray();
@@ -129,27 +115,22 @@ public class DevsApiController : Controller
             return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        int? total = includeTotal ? PublicMembers(_directoryHelper.GetMembersWithLocation()).Count() : null;
+        var total = _directoryHelper.GetDirectoryMembers().Count();
         if (ids.Length == 0)
-            return SearchResults(Response.Headers, [], total);
+            return new DirectoryResponse(total, []);
 
         var members = PublicMembers(_memberService.GetAllMembers(ids)).OrderBy(member => member.Name);
-        return SearchResults(Response.Headers, BuildCards(members, 500), total);
-    }
-
-    internal static OkObjectResult SearchResults(IHeaderDictionary headers, IEnumerable<DirectoryResult> cards, int? total)
-    {
-        if (total.HasValue)
-            headers[DirectoryTotalHeader] = total.Value.ToString(CultureInfo.InvariantCulture);
-
-        return new OkObjectResult(cards);
+        return new DirectoryResponse(total, BuildCards(members, 500));
     }
 
     [HttpGet("api/directory/featured")]
-    public ActionResult<FeaturedMembers> GetFeatured()
+    public ActionResult<DirectoryResponse> GetFeatured() => DirectoryMembers(featured: true);
+
+    private DirectoryResponse DirectoryMembers(bool featured)
     {
-        var members = PublicMembers(_directoryHelper.GetAllMembers()).ToList();
-        return new FeaturedMembers(members.Count, BuildCards(members.GetDailyRandomItems(15), 250));
+        var members = _directoryHelper.GetDirectoryMembers().OrderByDescending(member => member.CreateDate).ToList();
+        var selected = featured ? members.GetDailyRandomItems(15) : members;
+        return new DirectoryResponse(members.Count, BuildCards(PublicMembers(selected), featured ? 250 : 500));
     }
 
     [HttpGet("api/members/{username}")]
@@ -248,8 +229,8 @@ public class DevsApiController : Controller
         return Ok();
     }
 
-    internal static string[] ParseSkills(string[]? skills) =>
-        string.Join(',', skills ?? []).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+    internal static string[] SkillTerms(int[] skills) =>
+        skills.Where(id => id > 0).Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray();
 
     private static string SkillLabel(Tag skill) =>
         string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName;
@@ -260,26 +241,16 @@ public class DevsApiController : Controller
             .OfType<Member>()
             .Where(member => !string.IsNullOrWhiteSpace(member.Username));
 
-    private IEnumerable<DirectoryResult> BuildCards(IEnumerable<Member> members, int width)
-    {
-        var root = _helper.ContentAtRoot().OfType<Home>().FirstOrDefault()
-            ?.Descendants<MemberProfile>().FirstOrDefault()?.Url();
-
-        return members.Select(member => new DirectoryResult
+    private IEnumerable<DirectoryResult> BuildCards(IEnumerable<Member> members, int width) =>
+        members.Select(member => new DirectoryResult
         {
             Name = member.Name,
             Location = $"{member.City}, {member.State}",
             Image = member.ProfileImage?.GetImageUrl(width) ?? "/images/pipey.jpg",
-            Url = ProfileUrl(root, member.Username),
+            Username = member.Username!,
             Tags = _memberTagDisplayService.GetDisplayMemberTags(member)
         });
-    }
 
     internal static bool IsProfileUsername(string? username) =>
         !string.IsNullOrEmpty(username) && username.All(char.IsAsciiLetterOrDigit);
-
-    internal static string? ProfileUrl(string? root, string? username) =>
-        string.IsNullOrWhiteSpace(root) || root == "#" || !IsProfileUsername(username)
-            ? null
-            : $"{root.TrimEnd('/')}/{username}";
 }

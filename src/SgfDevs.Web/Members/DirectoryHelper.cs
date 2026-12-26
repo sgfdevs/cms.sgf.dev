@@ -37,11 +37,10 @@ public class DirectoryHelper
         return tagGroup?.Children<Tag>().ToList() ?? [];
     }
 
-    public IEnumerable<IMember> GetAllMembers() =>
-        GetMembersWithLocation().OrderByDescending(member => member.CreateDate);
-
-    public IEnumerable<IMember> GetMembersWithLocation() =>
+    public IEnumerable<IMember> GetDirectoryMembers() =>
         _memberService.GetAll(0, 500, out _)
-            .Where(member => !string.IsNullOrEmpty(member.GetValue<string>("City"))
+            .Where(member => member.IsApproved
+                && !string.IsNullOrWhiteSpace(member.GetValue<string>("username"))
+                && !string.IsNullOrEmpty(member.GetValue<string>("City"))
                 && !string.IsNullOrEmpty(member.GetValue<string>("State")));
 }
