@@ -62,10 +62,6 @@ public class PresenterMemberMatcherTests
 
     private static PresenterMemberMatcher CreateMatcher(IReadOnlyDictionary<string, IReadOnlyList<Guid>> resultsBySearchTerm)
     {
-        return new PresenterMemberMatcher(searchTerm =>
-            resultsBySearchTerm.TryGetValue(searchTerm, out var result)
-                ? result
-                : []);
+        return new PresenterMemberMatcher(searchTerm => resultsBySearchTerm.GetValueOrDefault(searchTerm, []));
     }
-
 }

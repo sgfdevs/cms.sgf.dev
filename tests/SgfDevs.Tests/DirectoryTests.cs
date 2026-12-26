@@ -10,7 +10,9 @@ public class DirectoryTests
     [Fact]
     public void SkillTermsKeepDistinctPositiveIdsIncludingUnknownOnes()
     {
-        Assert.Equal(["12", "34", "2147483647"], DevsApiController.SkillTerms([12, 34, 12, 0, -56, int.MaxValue]));
+        var terms = DevsApiController.SkillTerms([12, 34, 12, 0, -56, int.MaxValue]);
+
+        Assert.Equal(["12", "34", "2147483647"], terms);
         Assert.Empty(DevsApiController.SkillTerms([-12, 0]));
     }
 

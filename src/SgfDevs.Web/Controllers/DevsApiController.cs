@@ -77,8 +77,7 @@ public class DevsApiController : Controller
     [Route("api/tags/skills")]
     public IEnumerable<string> GetAllSkills()
     {
-        var skills = _directoryHelper.GetSkills().ToList();
-        return skills.Select(x => string.IsNullOrEmpty(x.DisplayName) ? x.Name : x.DisplayName);
+        return _directoryHelper.GetSkills().Select(SkillLabel);
     }
 
     [HttpGet("api/directory/filters/skills")]
@@ -98,7 +97,7 @@ public class DevsApiController : Controller
             return DirectoryMembers(featured: false);
         }
 
-        int[] ids;
+        int[] ids = [];
         try
         {
             if (!_examineManager.TryGetIndex(Constants.UmbracoIndexes.MembersIndexName, out var index))
@@ -107,11 +106,14 @@ public class DevsApiController : Controller
             }
 
             var terms = SkillTerms(skills);
-            ids = terms.Length == 0 ? [] : index.Searcher.CreateQuery("member")
-                .GroupedOr(["skillIds"], terms)
-                .Execute()
-                .Select(result => int.Parse(result.Id))
-                .ToArray();
+            if (terms.Length > 0)
+            {
+                ids = index.Searcher.CreateQuery("member")
+                    .GroupedOr(["skillIds"], terms)
+                    .Execute()
+                    .Select(result => int.Parse(result.Id))
+                    .ToArray();
+            }
         }
         catch (Exception exception)
         {
@@ -126,7 +128,7 @@ public class DevsApiController : Controller
         }
 
         var members = PublicMembers(_memberService.GetAllMembers(ids)).OrderBy(member => member.Name);
-        return new DirectoryResponse(total, BuildCards(members, 500));
+        return new DirectoryResponse(total, BuildCards(members, width: 500));
     }
 
     [HttpGet("api/directory/featured")]
@@ -136,7 +138,8 @@ public class DevsApiController : Controller
     {
         var members = _directoryHelper.GetDirectoryMembers().OrderByDescending(member => member.CreateDate).ToList();
         var selected = featured ? members.GetDailyRandomItems(15) : members;
-        return new DirectoryResponse(members.Count, BuildCards(PublicMembers(selected), featured ? 250 : 500));
+        var imageWidth = featured ? 250 : 500;
+        return new DirectoryResponse(members.Count, BuildCards(PublicMembers(selected), imageWidth));
     }
 
     [HttpGet("api/members/{username}")]
@@ -246,7 +249,11 @@ public class DevsApiController : Controller
     }
 
     internal static string[] SkillTerms(int[] skills) =>
-        skills.Where(id => id > 0).Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray();
+        skills
+            .Where(id => id > 0)
+            .Distinct()
+            .Select(id => id.ToString(CultureInfo.InvariantCulture))
+            .ToArray();
 
     private static string SkillLabel(Tag skill) =>
         string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName;
