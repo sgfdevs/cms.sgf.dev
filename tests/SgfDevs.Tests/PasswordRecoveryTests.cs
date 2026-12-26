@@ -1,8 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Identity;
 using SgfDevs.Controllers;
 using SgfDevs.Models;
+using Umbraco.Cms.Core.Configuration.Models;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Strings;
 using Xunit;
 
 namespace SgfDevs.Tests;
@@ -70,6 +74,36 @@ public class PasswordRecoveryTests
 
         Assert.Contains("<p>Hi &lt;Ada&gt; &amp; Co,</p>", email.Body);
         Assert.Contains("href=\"https://public.example.test:8443/account/new-password/?a=1&amp;b=a%2Bb&amp;memberId=31&amp;token=x%2B%2Fy%3D#form\"", email.Body);
+    }
+
+    [Theory]
+    [InlineData(true, "first", "first", true)]
+    [InlineData(false, "first", "first", false)]
+    [InlineData(true, "first", "second", false)]
+    [InlineData(true, "second", "first", false)]
+    public void ResetRequiresCurrentApprovalAndMatchingStamp(bool approved, string identityStamp, string storedStamp, bool expected)
+    {
+        var identity = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", true, "Ada");
+        identity.SecurityStamp = identityStamp;
+        var strings = new DefaultShortStringHelper(Options.Create(new RequestHandlerSettings()));
+        var stored = new Member(new MemberType(strings, -1)) { IsApproved = approved, SecurityStamp = storedStamp };
+
+        Assert.Equal(expected, PasswordRecoveryController.MatchesStoredMember(identity, stored));
+    }
+
+    [Fact]
+    public void ResetChecksThePasswordHashForMembersWithoutAStamp()
+    {
+        var identity = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", true, "Ada");
+        identity.SecurityStamp = null;
+        identity.PasswordHash = "first";
+        var strings = new DefaultShortStringHelper(Options.Create(new RequestHandlerSettings()));
+        var stored = new Member(new MemberType(strings, -1)) { IsApproved = true, SecurityStamp = null, RawPasswordValue = "first" };
+
+        Assert.True(PasswordRecoveryController.MatchesStoredMember(identity, stored));
+
+        stored.RawPasswordValue = "second";
+        Assert.False(PasswordRecoveryController.MatchesStoredMember(identity, stored));
     }
 
     [Theory]

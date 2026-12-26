@@ -11,13 +11,17 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SgfDevs.Configuration;
 using SgfDevs.Models;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Mail;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Email;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
 using Home = Umbraco.Cms.Web.Common.PublishedModels.Home;
 using ResetPasswordPage = Umbraco.Cms.Web.Common.PublishedModels.ResetPassword;
@@ -66,23 +70,62 @@ public class PasswordRecoveryController(
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordModel model,
-        [FromServices] IOptions<MemberPasswordConfigurationSettings> passwordSettings)
+        [FromServices] IOptions<MemberPasswordConfigurationSettings> passwordSettings,
+        [FromServices] ICoreScopeProvider scopes,
+        [FromServices] IMemberService memberService)
     {
+        using var scope = scopes.CreateCoreScope();
+        scope.EagerWriteLock(Constants.Locks.MemberTree);
+
         var member = await members.FindByIdAsync(model.MemberId);
         if (member is not { IsApproved: true })
         {
-            ModelState.AddModelError(string.Empty, InvalidLink);
-            return ValidationProblem();
+            return ResetFailure(InvalidLink);
+        }
+
+        // Umbraco's key query bypasses the ID cache used by the identity store.
+        var current = await memberService.GetByKeysAsync([member.Key]);
+        if (!MatchesStoredMember(member, current.SingleOrDefault()))
+        {
+            return ResetFailure(InvalidLink);
         }
 
         var result = await members.ResetPasswordAsync(member, model.Token, model.Password);
         if (!result.Succeeded)
         {
-            ModelState.AddModelError(string.Empty, ResetError(result, passwordSettings.Value.RequiredLength));
-            return ValidationProblem();
+            return ResetFailure(ResetError(result, passwordSettings.Value.RequiredLength));
+        }
+
+        var saved = await memberService.GetByKeysAsync([member.Key]);
+        if (!MatchesStoredMember(member, saved.SingleOrDefault()))
+        {
+            return ResetFailure(InvalidLink);
+        }
+
+        var completed = scope.Complete();
+        if (!completed)
+        {
+            return ResetFailure(InvalidLink);
         }
 
         return NoContent();
+    }
+
+    internal static bool MatchesStoredMember(MemberIdentityUser member, IMember? stored)
+    {
+        if (stored is not { IsApproved: true } || stored.SecurityStamp != member.SecurityStamp)
+        {
+            return false;
+        }
+
+        // Umbraco derives the token stamp from the password hash when no stamp is stored.
+        return !string.IsNullOrWhiteSpace(stored.SecurityStamp) || stored.RawPasswordValue == member.PasswordHash;
+    }
+
+    private ActionResult ResetFailure(string message)
+    {
+        ModelState.AddModelError(string.Empty, message);
+        return ValidationProblem();
     }
 
     internal static string ResetError(IdentityResult result, int requiredLength)
