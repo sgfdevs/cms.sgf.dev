@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SgfDevs.Members;
 using SgfDevs.Models;
+using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
@@ -33,6 +34,9 @@ public sealed class RegistrationController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> Register([FromBody] RegisterModel model)
     {
+        using var scope = scopes.CreateCoreScope();
+        scope.EagerWriteLock(Constants.Locks.MemberTree);
+
         if (await manager.FindByEmailAsync(model.Email) != null)
         {
             return RegistrationError(DuplicateEmail);
@@ -50,41 +54,32 @@ public sealed class RegistrationController(
             isApproved: true,
             name: $"{model.FirstName} {model.LastName}");
 
-        using (var scope = scopes.CreateCoreScope())
+        var created = await manager.CreateAsync(identity, model.Password);
+        if (!created.Succeeded)
         {
-            var created = await manager.CreateAsync(identity, model.Password);
-            if (!created.Succeeded)
-            {
-                return RegistrationError(CreationError(created));
-            }
+            return RegistrationError(CreationError(created));
+        }
 
-            var assigned = await manager.AddToRolesAsync(identity, ["SGF Devs"]);
-            if (!assigned.Succeeded)
-            {
-                return RegistrationError(RegistrationFailed);
-            }
+        var assigned = await manager.AddToRolesAsync(identity, ["SGF Devs"]);
+        if (!assigned.Succeeded)
+        {
+            return RegistrationError(RegistrationFailed);
+        }
 
-            var member = members.GetById(identity.Key);
-            if (member is not { IsApproved: true })
-            {
-                return RegistrationError(RegistrationFailed);
-            }
+        var member = members.GetById(identity.Key);
+        if (member is not { IsApproved: true })
+        {
+            return RegistrationError(RegistrationFailed);
+        }
 
-            member.SetValue("firstName", model.FirstName);
-            member.SetValue("lastName", model.LastName);
-            member.SetValue("username", model.Username);
+        member.SetValue("firstName", model.FirstName);
+        member.SetValue("lastName", model.LastName);
+        member.SetValue("username", model.Username);
 
-            var saved = members.Save(member);
-            if (!saved.Success || !member.IsApproved)
-            {
-                return RegistrationError(RegistrationFailed);
-            }
-
-            var completed = scope.Complete();
-            if (!completed)
-            {
-                return RegistrationError(RegistrationFailed);
-            }
+        var saved = members.Save(member);
+        if (!saved.Success || !member.IsApproved)
+        {
+            return RegistrationError(RegistrationFailed);
         }
 
         var registered = await MemberAccess.GetApprovedIdentityAsync(members, mapper, identity);
@@ -93,9 +88,16 @@ public sealed class RegistrationController(
             return RegistrationError(RegistrationFailed);
         }
 
+        MemberSignInCookies.Enlist(scopes.Context, Response);
         var result = await signInManager.PasswordSignInAsync(
             registered, model.Password, isPersistent: true, lockoutOnFailure: false);
         if (!result.Succeeded)
+        {
+            return RegistrationError(RegistrationFailed);
+        }
+
+        var completed = scope.Complete();
+        if (!completed)
         {
             return RegistrationError(RegistrationFailed);
         }
