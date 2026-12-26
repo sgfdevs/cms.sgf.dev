@@ -29,11 +29,6 @@ public class DirectoryHelper
         return GetTagGroupTags("members");
     }
     
-    public List<Group> GetGroups()
-    {
-        return _helper.ContentAtRoot().FirstOrDefault(n => n.Name == "Home")?.Descendants<Group>().ToList() ?? [];
-    }
-    
     private List<Tag> GetTagGroupTags(string tagGroupName)
     {
         var tags = _helper.ContentAtRoot().FirstOrDefault(n => n.Name == "Tags");

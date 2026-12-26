@@ -13,11 +13,6 @@ public sealed class EventsComposer : IComposer
     public void Compose(IUmbracoBuilder builder)
     {
         var services = builder.Services;
-        var config = builder.Config;
-
-        services.AddScoped<PresentationPresenterDisplayService>();
-        services.AddScoped(_ => new EventDisplayService(
-            EventSyncTimeZoneResolver.Resolve(config["SGFDevs:EventTimeZoneId"])));
 
         services.AddOptions<EventSyncOptions>()
             .BindConfiguration("SGFDevs")
