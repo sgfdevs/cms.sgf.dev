@@ -15,41 +15,39 @@ public class SessionizeSyncPlannerTests
     [Fact]
     public void BuildEventPlans_GroupsAcceptedSessionsByLocalDayAndUsesDetailedSpeakerData()
     {
+        var acceptedSession = new SessionizeSessionDto
+        {
+            Id = "session-1",
+            Title = "Middle-Out Compression for Snack Delivery",
+            Description = "optimize the box",
+            StartsAt = new DateTime(2026, 6, 3, 23, 30, 0, DateTimeKind.Utc),
+            Status = "Accepted",
+            Speakers = new List<SessionizeSessionSpeakerDto>
+            {
+                new() { Id = "speaker-1", Name = "Mystery Hooli Engineer" }
+            }
+        };
+
+        var serviceSession = new SessionizeSessionDto
+        {
+            Id = "session-2",
+            Title = "Ignored service session",
+            StartsAt = new DateTime(2026, 6, 3, 22, 0, 0, DateTimeKind.Utc),
+            Status = "Accepted",
+            IsServiceSession = true
+        };
+
+        var rejectedSession = new SessionizeSessionDto
+        {
+            Id = "session-3",
+            Title = "Rejected session",
+            StartsAt = new DateTime(2026, 7, 1, 23, 30, 0, DateTimeKind.Utc),
+            Status = "Rejected"
+        };
+
         var sessionGroups = new[]
         {
-            new SessionizeSessionsGroupDto
-            {
-                Sessions = new List<SessionizeSessionDto>
-                {
-                    new()
-                    {
-                        Id = "session-1",
-                        Title = "Middle-Out Compression for Snack Delivery",
-                        Description = "optimize the box",
-                        StartsAt = new DateTime(2026, 6, 3, 23, 30, 0, DateTimeKind.Utc),
-                        Status = "Accepted",
-                        Speakers = new List<SessionizeSessionSpeakerDto>
-                        {
-                            new() { Id = "speaker-1", Name = "Mystery Hooli Engineer" }
-                        }
-                    },
-                    new()
-                    {
-                        Id = "session-2",
-                        Title = "Ignored service session",
-                        StartsAt = new DateTime(2026, 6, 3, 22, 0, 0, DateTimeKind.Utc),
-                        Status = "Accepted",
-                        IsServiceSession = true
-                    },
-                    new()
-                    {
-                        Id = "session-3",
-                        Title = "Rejected session",
-                        StartsAt = new DateTime(2026, 7, 1, 23, 30, 0, DateTimeKind.Utc),
-                        Status = "Rejected"
-                    }
-                }
-            }
+            new SessionizeSessionsGroupDto { Sessions = [acceptedSession, serviceSession, rejectedSession] }
         };
 
         var speakers = new[]
@@ -83,30 +81,28 @@ public class SessionizeSyncPlannerTests
     [Fact]
     public void BuildEventPlans_FallsBackToSessionSpeakerNameWhenSpeakerEndpointMissesDetails()
     {
+        var acceptedSession = new SessionizeSessionDto
+        {
+            Id = "session-1",
+            Title = "Pivot Tables for Decentralized Pied Pipers",
+            StartsAt = new DateTime(2026, 5, 6, 23, 30, 0, DateTimeKind.Utc),
+            Status = "Accepted",
+            Speakers = new List<SessionizeSessionSpeakerDto>
+            {
+                new() { Id = "missing-speaker", Name = "Dinesh Chugtai" }
+            }
+        };
+
         var sessionGroups = new[]
         {
-            new SessionizeSessionsGroupDto
-            {
-                Sessions = new List<SessionizeSessionDto>
-                {
-                    new()
-                    {
-                        Id = "session-1",
-                        Title = "Pivot Tables for Decentralized Pied Pipers",
-                        StartsAt = new DateTime(2026, 5, 6, 23, 30, 0, DateTimeKind.Utc),
-                        Status = "Accepted",
-                        Speakers = new List<SessionizeSessionSpeakerDto>
-                        {
-                            new() { Id = "missing-speaker", Name = "Dinesh Chugtai" }
-                        }
-                    }
-                }
-            }
+            new SessionizeSessionsGroupDto { Sessions = [acceptedSession] }
         };
 
         var plans = _planner.BuildEventPlans(sessionGroups, Array.Empty<SessionizeSpeakerDto>(), TimeZoneInfo.Utc);
 
-        var presenter = Assert.Single(Assert.Single(Assert.Single(plans).Presentations).Presenters);
+        var plan = Assert.Single(plans);
+        var presentation = Assert.Single(plan.Presentations);
+        var presenter = Assert.Single(presentation.Presenters);
         Assert.Equal("missing-speaker", presenter.SessionizeSpeakerId);
         Assert.Equal("Dinesh Chugtai", presenter.Name);
         Assert.Null(presenter.ProfileImageUrl);
