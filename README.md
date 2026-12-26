@@ -1,6 +1,8 @@
 # Springfield Devs CMS
 
-This repository contains the [Umbraco](https://umbraco.com/) CMS for [sgf.dev](https://sgf.dev). Releases publish the `ghcr.io/sgfdevs/cms.sgf.dev` image without deploying it to staging or production.
+This repository runs the [Umbraco](https://umbraco.com/) backoffice and APIs for [sgf.dev](https://sgf.dev). Run the [SvelteKit frontend](https://github.com/sgfdevs/sgf.dev/tree/rewrite) separately to view published pages. The CMS does not serve public HTML pages or member account forms.
+
+Releases publish the `ghcr.io/sgfdevs/cms.sgf.dev` image without deploying it to staging or production.
 
 ## Run the site locally
 
@@ -12,20 +14,17 @@ dotnet run --project src/SgfDevs.LocalSeeder
 dotnet run --project src/SgfDevs.Web
 ```
 
-The seeder sets up Umbraco with sample pages, images and member accounts. Run it once, with the website stopped.
+The seeder sets up Umbraco with sample pages, images and member accounts. Run it once, with the CMS stopped.
 
-Once the site starts, open [localhost:15084](http://localhost:15084/). You can skip the seeder on future runs.
+Open the [Umbraco backoffice](http://localhost:15084/umbraco/). You can skip the seeder on future runs.
 
-To stop the site, press `Ctrl+C`, then run `docker compose down`. Your changes and uploads will still be there next time.
+To stop the CMS, press `Ctrl+C`, then run `docker compose down`. Your changes and uploads will still be there next time.
 
-## Local accounts and email
+## Local backoffice and email
 
-| Account | Sign in at | Username | Password |
-| --- | --- | --- | --- |
-| Member | `/login/` | `richard`, `dinesh` or `gilfoyle` | `LocalMember!123` |
-| Umbraco admin | `/umbraco/` | `admin@example.test` | `LocalAdmin!123` |
+Sign in to the local backoffice with `admin@example.test` and `LocalAdmin!123`.
 
-Mailpit catches emails from the local site, including password resets. Open your inbox at [localhost:18025](http://localhost:18025/).
+Mailpit catches email from the local CMS. Open your inbox at [localhost:18025](http://localhost:18025/).
 
 ## Working with Umbraco
 
@@ -49,17 +48,7 @@ On first startup, collection queries can return no results while Umbraco builds 
 dotnet test
 ```
 
-## Editing styles
-
-You only need [Node.js](https://nodejs.org/) if you're editing styles. To recompile CSS whenever you save an SCSS file, run:
-
-```sh
-cd src/SgfDevs.Web
-npm ci
-npm run css
-```
-
-## Resetting your local site
+## Resetting your local CMS
 
 To start over, stop the site, delete `src/SgfDevs.Web/umbraco/Data` and run `docker compose down --volumes` from the repository root. This removes your local database and uploaded media.
 

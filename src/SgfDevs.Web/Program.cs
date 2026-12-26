@@ -64,14 +64,6 @@ app.UseUmbraco()
         u.UseBackOffice();
         u.UseWebsite();
     })
-    .WithEndpoints(u =>
-    {
-        u.EndpointRouteBuilder.MapControllerRoute(
-            "ProfileCustomRoute",
-            "member/{username:regex(^[a-zA-Z0-9]+$)}",
-            new { Controller = "Member", Action = "MemberProfile" });
-        u.UseBackOfficeEndpoints();
-        u.UseWebsiteEndpoints();
-    });
+    .WithEndpoints(u => u.UseBackOfficeEndpoints());
 
 await app.RunAsync();
