@@ -12,6 +12,12 @@ public class MeetupEventMatcher
     {
         var normalizedSessionTitle = Normalize(sessionTitle);
 
+        double CalendarDaysFromSession(DateTime eventStart) =>
+            Math.Abs((eventStart.Date - sessionStartsAtLocal.Date).TotalDays);
+
+        double MinutesFromSession(DateTime eventStart) =>
+            Math.Abs((eventStart - sessionStartsAtLocal).TotalMinutes);
+
         return events
             .Select(meetupEvent => new
             {
@@ -19,9 +25,9 @@ public class MeetupEventMatcher
                 MatchRank = GetMatchRank(normalizedSessionTitle, Normalize(meetupEvent.Title))
             })
             .Where(item => item.MatchRank.HasValue)
-            .Where(item => Math.Abs((item.Event.DateTime.Date - sessionStartsAtLocal.Date).TotalDays) <= 2)
+            .Where(item => CalendarDaysFromSession(item.Event.DateTime) <= 2)
             .OrderBy(item => item.MatchRank)
-            .ThenBy(item => Math.Abs((item.Event.DateTime - sessionStartsAtLocal).TotalMinutes))
+            .ThenBy(item => MinutesFromSession(item.Event.DateTime))
             .Select(item => item.Event)
             .FirstOrDefault();
     }

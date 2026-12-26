@@ -30,62 +30,32 @@ public class PresenterMemberMatcher
 
     private ImportedPresenter MatchPresenter(ExternalPresenter presenter)
     {
-        var matchedMemberKey = FindUniqueMemberKey(presenter.Name);
-        return matchedMemberKey.HasValue
-            ? new MemberPresenter(matchedMemberKey.Value)
-            : presenter;
-    }
+        var memberKeys = BuildSearchTerms(presenter.Name)
+            .SelectMany(_findMembersByDisplayName)
+            .Distinct()
+            .ToList();
 
-    private static Guid? GetMatchedMemberKey(IReadOnlyList<Guid> memberKeys)
-    {
-        return memberKeys.Count == 1 ? memberKeys[0] : null;
+        return memberKeys.Count == 1 ? new MemberPresenter(memberKeys[0]) : presenter;
     }
 
     private static IReadOnlyList<string> BuildSearchTerms(string? name)
     {
-        var normalizedName = NormalizeName(name);
-        if (string.IsNullOrWhiteSpace(normalizedName))
+        if (string.IsNullOrWhiteSpace(name))
         {
             return [];
         }
 
-        var searchTerms = new List<string> { normalizedName };
-        var trimmedName = name?.Trim();
+        var trimmedName = name.Trim();
+        var parts = trimmedName.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var normalizedName = string.Join(' ', parts).ToLowerInvariant();
 
-        if (string.IsNullOrWhiteSpace(trimmedName) == false && string.Equals(normalizedName, trimmedName, StringComparison.OrdinalIgnoreCase) == false)
+        if (string.Equals(normalizedName, trimmedName, StringComparison.OrdinalIgnoreCase))
         {
-            searchTerms.Add(trimmedName);
+            return [normalizedName];
         }
 
-        return searchTerms
-            .Distinct(StringComparer.OrdinalIgnoreCase)
-            .ToList();
+        return [normalizedName, trimmedName];
     }
-
-    private Guid? FindUniqueMemberKey(string? presenterName)
-    {
-        var memberKeys = BuildSearchTerms(presenterName)
-            .SelectMany(FindMembersByDisplayName)
-            .Distinct()
-            .ToList();
-
-        return GetMatchedMemberKey(memberKeys);
-    }
-
-    private static string NormalizeName(string? name)
-    {
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            return string.Empty;
-        }
-
-        return string.Join(' ', name
-            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-            .Trim()
-            .ToLowerInvariant();
-    }
-
-    private IReadOnlyList<Guid> FindMembersByDisplayName(string searchTerm) => _findMembersByDisplayName(searchTerm);
 
     private static IReadOnlyList<Guid> FindMembersByDisplayName(IMemberService memberService, string searchTerm)
     {
