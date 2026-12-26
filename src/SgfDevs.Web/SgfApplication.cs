@@ -1,8 +1,10 @@
+using System.Net.Http;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using SgfDevs.Configuration;
+using SgfDevs.Newsletter;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Infrastructure.DependencyInjection;
 using Umbraco.Extensions;
@@ -34,6 +36,8 @@ public static class SgfApplication
         umbracoBuilder.Build();
 
         builder.Services.AddHttpClient();
+        builder.Services.AddHttpClient(nameof(NewsletterHelper))
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
         var app = builder.Build();
 

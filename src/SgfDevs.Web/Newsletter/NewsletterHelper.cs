@@ -28,7 +28,7 @@ public class NewsletterHelper
 
         try
         {
-            using var client = _httpClientFactory.CreateClient();
+            using var client = _httpClientFactory.CreateClient(nameof(NewsletterHelper));
             using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint)
             {
                 Content = JsonContent.Create(new { email, list_uuids = new[] { _listId } })

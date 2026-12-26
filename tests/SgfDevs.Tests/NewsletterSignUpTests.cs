@@ -26,6 +26,7 @@ public class NewsletterSignUpTests
         var result = await controller.NewsletterSignUp(Email, honeypot);
 
         Assert.IsType<OkResult>(result);
+        Assert.Equal(nameof(NewsletterHelper), provider.ClientName);
         Assert.Equal(HttpMethod.Post, provider.Method);
         Assert.Equal(new Uri(Endpoint), provider.RequestUri);
         var payload = JsonElement.Parse(provider.Payload!);
@@ -61,6 +62,8 @@ public class NewsletterSignUpTests
     }
 
     [Theory]
+    [InlineData(HttpStatusCode.TemporaryRedirect, "{\"data\":true}")]
+    [InlineData(HttpStatusCode.PermanentRedirect, "{\"data\":true}")]
     [InlineData(HttpStatusCode.BadRequest, "{\"data\":true}")]
     [InlineData(HttpStatusCode.OK, "{\"data\":false}")]
     [InlineData(HttpStatusCode.OK, "{}")]
@@ -92,11 +95,16 @@ public class NewsletterSignUpTests
 
     private sealed class NewsletterProvider(HttpStatusCode? status = null, string body = "") : HttpMessageHandler, IHttpClientFactory
     {
+        public string? ClientName { get; private set; }
         public HttpMethod? Method { get; private set; }
         public Uri? RequestUri { get; private set; }
         public string? Payload { get; private set; }
 
-        public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
+        public HttpClient CreateClient(string name)
+        {
+            ClientName = name;
+            return new HttpClient(this, disposeHandler: false);
+        }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
