@@ -1,10 +1,27 @@
+using Microsoft.AspNetCore.Http;
 using SGFDevs.Controllers;
+using SGFDevs.ViewModels;
 using Xunit;
 
 namespace SgfDevs.Tests;
 
 public class DirectoryTests
 {
+    [Theory]
+    [InlineData(11, "11")]
+    [InlineData(0, "0")]
+    [InlineData(null, null)]
+    public void EmptySearchKeepsTheArrayAndOnlyReportsTheRequestedDirectoryTotal(int? total, string? expected)
+    {
+        var headers = new HeaderDictionary();
+        DirectoryResult[] cards = [];
+
+        var result = DevsApiController.SearchResults(headers, cards, total);
+
+        Assert.Same(cards, result.Value);
+        Assert.Equal(expected, headers["X-Directory-Total"].SingleOrDefault());
+    }
+
     [Fact]
     public void SkillFiltersIgnoreEmptyTokensWithoutDroppingUnknownValues()
     {
