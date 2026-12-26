@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
-using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
@@ -52,62 +50,47 @@ public class SessionizeSpeakerMediaService
 
     public async Task<ExternalPresenter> ImportProfileImageAsync(ExternalPresenter presenter, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(presenter.ProfileImageUrl))
+        if (string.IsNullOrWhiteSpace(presenter.SessionizeSpeakerId))
         {
             return presenter;
         }
 
         try
         {
-            using var stream = await DownloadImageAsync(presenter.ProfileImageUrl, cancellationToken);
-            if (stream == null)
+            var eventsFolder = _mediaService.GetRootMedia().FirstOrDefault(media => media.Name.InvariantEquals(EventsFolderName));
+            var speakersFolder = FindChild(eventsFolder, ImportedSpeakersFolderName);
+            var mediaName = $"Sessionize Speaker {presenter.SessionizeSpeakerId}";
+            var image = FindChild(speakersFolder, mediaName);
+
+            if (image == null)
             {
-                return presenter;
+                if (string.IsNullOrWhiteSpace(presenter.ProfileImageUrl))
+                {
+                    return presenter;
+                }
+
+                using var stream = await DownloadImageAsync(presenter.ProfileImageUrl, cancellationToken);
+                if (stream == null)
+                {
+                    return presenter;
+                }
+
+                eventsFolder ??= CreateFolder(EventsFolderName, Constants.System.Root);
+                speakersFolder ??= CreateFolder(ImportedSpeakersFolderName, eventsFolder.Id);
+                image = _mediaService.CreateMedia(mediaName, speakersFolder.Id, Constants.Conventions.MediaTypes.Image, SystemUserId);
+                image.SetValue(
+                    _mediaFileManager,
+                    _mediaUrlGeneratorCollection,
+                    _shortStringHelper,
+                    _contentTypeBaseServiceProvider,
+                    Constants.Conventions.Media.File,
+                    BuildFileName(presenter),
+                    stream);
+
+                SaveMedia(image);
             }
 
-            var importedSpeakersFolder = GetOrCreateImportedSpeakersFolder();
-            var media = GetOrCreateSpeakerImage(importedSpeakersFolder.Id, presenter);
-            var profileImageUdi = new GuidUdi(Constants.UdiEntityType.Media, media.Key).ToString();
-
-            if (media.HasIdentity)
-            {
-                try
-                {
-                    using var existingStream = _mediaFileManager.GetFile(media, out _);
-                    if (ReferenceEquals(existingStream, Stream.Null) == false &&
-                        StreamsHaveEqualContent(stream, existingStream))
-                    {
-                        return presenter with { ProfileImageUdi = profileImageUdi };
-                    }
-                }
-                catch (Exception exception)
-                {
-                    _logger.LogWarning(
-                        exception,
-                        "Failed to compare the existing Sessionize speaker image for {SpeakerName} ({SpeakerId}); retaining it.",
-                        presenter.Name,
-                        presenter.SessionizeSpeakerId);
-                    return presenter with { ProfileImageUdi = profileImageUdi };
-                }
-            }
-
-            var fileName = BuildFileName(presenter);
-
-            media.SetValue(
-                _mediaFileManager,
-                _mediaUrlGeneratorCollection,
-                _shortStringHelper,
-                _contentTypeBaseServiceProvider,
-                Constants.Conventions.Media.File,
-                fileName,
-                stream);
-
-            _mediaService.Save(media, SystemUserId);
-
-            return presenter with
-            {
-                ProfileImageUdi = profileImageUdi
-            };
+            return presenter with { ProfileImageUdi = new GuidUdi(Constants.UdiEntityType.Media, image.Key).ToString() };
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
@@ -127,58 +110,48 @@ public class SessionizeSpeakerMediaService
         }
 
         var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-        return new ReadOnlyMemoryStream(bytes);
+        return bytes.Length == 0 ? null : new ReadOnlyMemoryStream(bytes);
     }
 
-    private IMedia GetOrCreateImportedSpeakersFolder()
+    private IMedia? FindChild(IMedia? parent, string name)
     {
-        var eventsFolder = _mediaService.GetRootMedia().FirstOrDefault(media => media.Name.InvariantEquals(EventsFolderName))
-            ?? CreateFolder(EventsFolderName, Constants.System.Root);
+        if (parent == null)
+        {
+            return null;
+        }
 
-        return GetPagedChildren(eventsFolder.Id)
-            .FirstOrDefault(media => media.Name.InvariantEquals(ImportedSpeakersFolderName))
-            ?? CreateFolder(ImportedSpeakersFolderName, eventsFolder.Id);
+        const int pageSize = 200;
+        long pageIndex = 0;
+        long totalRecords;
+        do
+        {
+            var page = _mediaService.GetPagedChildren(parent.Id, pageIndex, pageSize, out totalRecords);
+            var child = page.FirstOrDefault(media => media.Name.InvariantEquals(name));
+            if (child != null)
+            {
+                return child;
+            }
+
+            pageIndex++;
+        }
+        while (pageIndex * pageSize < totalRecords);
+
+        return null;
     }
 
     private IMedia CreateFolder(string name, int parentId)
     {
         var folder = _mediaService.CreateMedia(name, parentId, Constants.Conventions.MediaTypes.Folder, SystemUserId);
-        _mediaService.Save(folder, SystemUserId);
+        SaveMedia(folder);
         return folder;
     }
 
-    private IMedia GetOrCreateSpeakerImage(int folderId, ExternalPresenter presenter)
+    private void SaveMedia(IMedia media)
     {
-        var mediaName = BuildMediaName(presenter);
-
-        return GetPagedChildren(folderId)
-            .FirstOrDefault(media => media.Name.InvariantEquals(mediaName))
-            ?? _mediaService.CreateMedia(mediaName, folderId, Constants.Conventions.MediaTypes.Image, SystemUserId);
-    }
-
-    private IReadOnlyList<IMedia> GetPagedChildren(int parentId)
-    {
-        var children = new List<IMedia>();
-        long pageIndex = 0;
-        const int pageSize = 200;
-        long totalRecords;
-
-        do
+        if (!_mediaService.Save(media, SystemUserId).Success)
         {
-            var page = _mediaService.GetPagedChildren(parentId, pageIndex, pageSize, out totalRecords).ToList();
-            children.AddRange(page);
-            pageIndex++;
+            throw new InvalidOperationException($"Could not save Sessionize media '{media.Name}'.");
         }
-        while (children.Count < totalRecords);
-
-        return children;
-    }
-
-    private static string BuildMediaName(ExternalPresenter presenter)
-    {
-        return string.IsNullOrWhiteSpace(presenter.SessionizeSpeakerId)
-            ? presenter.Name
-            : $"Sessionize Speaker {presenter.SessionizeSpeakerId}";
     }
 
     private static string BuildFileName(ExternalPresenter presenter)
@@ -193,45 +166,6 @@ public class SessionizeSpeakerMediaService
             }
         }
 
-        var baseName = string.IsNullOrWhiteSpace(presenter.SessionizeSpeakerId)
-            ? presenter.Name.Replace(' ', '-').ToLowerInvariant()
-            : presenter.SessionizeSpeakerId;
-
-        return $"{baseName}{extension}";
-    }
-
-    internal static bool StreamsHaveEqualContent(Stream first, Stream second)
-    {
-        var firstPosition = first.CanSeek ? first.Position : 0;
-        var secondPosition = second.CanSeek ? second.Position : 0;
-
-        try
-        {
-            if (first.CanSeek)
-            {
-                first.Position = 0;
-            }
-
-            if (second.CanSeek)
-            {
-                second.Position = 0;
-            }
-
-            var firstHash = SHA256.HashData(first);
-            var secondHash = SHA256.HashData(second);
-            return firstHash.AsSpan().SequenceEqual(secondHash);
-        }
-        finally
-        {
-            if (first.CanSeek)
-            {
-                first.Position = firstPosition;
-            }
-
-            if (second.CanSeek)
-            {
-                second.Position = secondPosition;
-            }
-        }
+        return $"{presenter.SessionizeSpeakerId}{extension}";
     }
 }

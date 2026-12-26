@@ -216,9 +216,7 @@ public class SessionizeEventSyncService
 
         foreach (var presenter in presenters)
         {
-            if (presenter is not ExternalPresenter speaker ||
-                string.IsNullOrWhiteSpace(speaker.ProfileImageUrl) ||
-                string.IsNullOrWhiteSpace(speaker.SessionizeSpeakerId))
+            if (presenter is not ExternalPresenter speaker || string.IsNullOrWhiteSpace(speaker.SessionizeSpeakerId))
             {
                 enrichedPresenters.Add(presenter);
                 continue;
