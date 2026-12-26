@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Http;
+using System.Text.Json;
 using SGFDevs.Controllers;
 using SGFDevs.ViewModels;
 using Xunit;
@@ -7,27 +7,30 @@ namespace SgfDevs.Tests;
 
 public class DirectoryTests
 {
-    [Theory]
-    [InlineData(11, "11")]
-    [InlineData(0, "0")]
-    [InlineData(null, null)]
-    public void EmptySearchKeepsTheArrayAndOnlyReportsTheRequestedDirectoryTotal(int? total, string? expected)
+    [Fact]
+    public void SkillTermsKeepDistinctPositiveIdsIncludingUnknownOnes()
     {
-        var headers = new HeaderDictionary();
-        DirectoryResult[] cards = [];
-
-        var result = DevsApiController.SearchResults(headers, cards, total);
-
-        Assert.Same(cards, result.Value);
-        Assert.Equal(expected, headers["X-Directory-Total"].SingleOrDefault());
+        Assert.Equal(["12", "34", "2147483647"], DevsApiController.SkillTerms([12, 34, 12, 0, -56, int.MaxValue]));
+        Assert.Empty(DevsApiController.SkillTerms([-12, 0]));
     }
 
     [Fact]
-    public void SkillFiltersIgnoreEmptyTokensWithoutDroppingUnknownValues()
+    public void DirectoryResponseKeepsTheTotalWhenNoMembersMatch()
     {
-        Assert.Empty(DevsApiController.ParseSkills(null));
-        Assert.Empty(DevsApiController.ParseSkills(["", ", ,"]));
-        Assert.Equal(["12", "34", "unknown"], DevsApiController.ParseSkills(["", ",12,,34,", "unknown", ""]));
+        var result = JsonSerializer.SerializeToElement(new DirectoryResponse(11, []), JsonSerializerOptions.Web);
+
+        Assert.Equal(11, result.GetProperty("total").GetInt32());
+        Assert.Empty(result.GetProperty("members").EnumerateArray());
+    }
+
+    [Fact]
+    public void SkillFiltersOnlyExposeTheIdAndLabel()
+    {
+        var filter = JsonSerializer.SerializeToElement(new SkillFilter(12, "C#"), JsonSerializerOptions.Web);
+
+        Assert.Equal(2, filter.GetPropertyCount());
+        Assert.Equal(12, filter.GetProperty("id").GetInt32());
+        Assert.Equal("C#", filter.GetProperty("name").GetString());
     }
 
     [Theory]
@@ -44,23 +47,5 @@ public class DirectoryTests
     public void ProfilesRejectNamesOutsideTheAsciiRoute(string? username)
     {
         Assert.False(DevsApiController.IsProfileUsername(username));
-        Assert.Null(DevsApiController.ProfileUrl("/people/", username));
-    }
-
-    [Theory]
-    [InlineData("/community/people/")]
-    [InlineData("/community/people")]
-    public void CardsUseThePublishedRootAndKeepUsernameCase(string root)
-    {
-        Assert.Equal("/community/people/MiXeD42", DevsApiController.ProfileUrl(root, "MiXeD42"));
-    }
-
-    [Theory]
-    [InlineData(null)]
-    [InlineData("")]
-    [InlineData("#")]
-    public void CardsHaveNoLinkWithoutAPublishedRoot(string? root)
-    {
-        Assert.Null(DevsApiController.ProfileUrl(root, "Ada"));
     }
 }
