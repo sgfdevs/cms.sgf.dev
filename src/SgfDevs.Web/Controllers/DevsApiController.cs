@@ -129,7 +129,8 @@ public class DevsApiController : Controller
             return new DirectoryResponse(total, []);
         }
 
-        var members = PublicMembers(_memberService.GetAllMembers(ids)).OrderBy(member => member.Name);
+        var members = ApprovedMembersWithUsernames(_memberService.GetAllMembers(ids))
+            .OrderBy(member => member.Name);
         return new DirectoryResponse(total, BuildCards(members, width: 500));
     }
 
@@ -141,7 +142,8 @@ public class DevsApiController : Controller
         var members = _directoryHelper.GetDirectoryMembers().OrderByDescending(member => member.CreateDate).ToList();
         var selected = featured ? members.GetDailyRandomItems(15) : members;
         var imageWidth = featured ? 250 : 500;
-        return new DirectoryResponse(members.Count, BuildCards(PublicMembers(selected), imageWidth));
+        var cards = BuildCards(ApprovedMembersWithUsernames(selected), imageWidth);
+        return new DirectoryResponse(members.Count, cards);
     }
 
     [HttpGet("api/members/{username}")]
@@ -158,32 +160,40 @@ public class DevsApiController : Controller
         using var scope = scopes.CreateScope(autoComplete: true);
         var query = scope.SqlContext.Query<IMember>()
             .Where(m => m.PropertyTypeAlias == "username" && m.ShortStringPropertyValue == username);
-        var matches = PublicMembers(repository.Get(query))
-            .Where(m => string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase));
-        if (matches.Take(2).ToList() is not [var member])
+        var matches = ApprovedMembersWithUsernames(repository.Get(query))
+            .Where(candidate => string.Equals(candidate.Username, username, StringComparison.OrdinalIgnoreCase))
+            .Take(2)
+            .ToList();
+
+        if (matches.Count != 1)
         {
             return Problem(statusCode: StatusCodes.Status404NotFound);
         }
 
+        var member = matches[0];
+        var createDate = member.GetProperty("CreateDate")?.GetValue() as DateTime?;
+        var memberSince = createDate?.ToString("MMMM yyyy");
+        var skills = member.SkillsTags?.OfType<Tag>()
+            .Select(skill => new ProfileSkill(SkillLabel(skill), skill.UrlSegment()))
+            .ToList() ?? [];
+
         return new MemberProfileResult(
-            $"{member.FirstName} {member.LastName}",
-            member.Name,
-            member.JobTitle,
-            $"{member.City}, {member.State}",
-            member.ProfileImage?.GetImageUrl(width: 800) ?? "/images/pipey.jpg",
-            _memberTagDisplayService.GetDisplayMemberTags(member),
-            (member.GetProperty("CreateDate")?.GetValue() as DateTime?)?.ToString("MMMM yyyy"),
-            member.AvailableForContractWork || member.AvailableForHire,
-            member.WebsiteUrl,
-            member.TwitterUrl,
-            member.LinkedInUrl,
-            member.FacebookUrl,
-            member.InstagramUrl,
-            member.YouTubeUrl,
-            member.AboutText?.ToHtmlString(),
-            member.SkillsTags?.OfType<Tag>()
-                .Select(skill => new ProfileSkill(SkillLabel(skill), skill.UrlSegment()))
-                .ToList() ?? []);
+            Name: $"{member.FirstName} {member.LastName}",
+            DisplayName: member.Name,
+            JobTitle: member.JobTitle,
+            Location: $"{member.City}, {member.State}",
+            Image: member.ProfileImage?.GetImageUrl(width: 800) ?? "/images/pipey.jpg",
+            Tags: _memberTagDisplayService.GetDisplayMemberTags(member),
+            MemberSince: memberSince,
+            AvailableForWork: member.AvailableForContractWork || member.AvailableForHire,
+            WebsiteUrl: member.WebsiteUrl,
+            TwitterUrl: member.TwitterUrl,
+            LinkedInUrl: member.LinkedInUrl,
+            FacebookUrl: member.FacebookUrl,
+            InstagramUrl: member.InstagramUrl,
+            YouTubeUrl: member.YouTubeUrl,
+            AboutText: member.AboutText?.ToHtmlString(),
+            Skills: skills);
     }
 
     [Route("api/profile/image-process")]
@@ -260,7 +270,7 @@ public class DevsApiController : Controller
     private static string SkillLabel(Tag skill) =>
         string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName;
 
-    private IEnumerable<Member> PublicMembers(IEnumerable<IMember> members) =>
+    private IEnumerable<Member> ApprovedMembersWithUsernames(IEnumerable<IMember> members) =>
         members.Where(member => member.IsApproved)
             .Select(_memberConverter.FromMember)
             .OfType<Member>()
