@@ -33,16 +33,16 @@ public class MemberConverter(
 
         var member = FromContent(content);
         return new PublicMember(
-            member.Name,
-            member.FirstName,
-            member.LastName,
-            member.Username,
-            member.ProfileImage?.Url(),
-            member.City,
-            member.State,
-            member.JobTitle,
-            member.OfficerTitle,
-            member.OfficerBio?.ToHtmlString(),
-            tags.GetDisplayMemberTags(member));
+            Name: member.Name,
+            FirstName: member.FirstName,
+            LastName: member.LastName,
+            Username: member.Username,
+            ImageUrl: member.ProfileImage?.Url(),
+            City: member.City,
+            State: member.State,
+            JobTitle: member.JobTitle,
+            OfficerTitle: member.OfficerTitle,
+            OfficerBio: member.OfficerBio?.ToHtmlString(),
+            Tags: tags.GetDisplayMemberTags(member));
     }
 }
