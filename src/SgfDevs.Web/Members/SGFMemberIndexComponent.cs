@@ -31,7 +31,9 @@ public class SGFMemberIndexComponent : IAsyncComponent
     {
         // Get the member index
         if (!_examineManager.TryGetIndex(Constants.UmbracoIndexes.MembersIndexName, out IIndex index))
+        {
             return Task.CompletedTask;
+        }
 
         ((BaseIndexProvider)index).TransformingIndexValues += IndexProviderTransformingIndexValues;
         return Task.CompletedTask;
@@ -40,12 +42,16 @@ public class SGFMemberIndexComponent : IAsyncComponent
     private void IndexProviderTransformingIndexValues(object? sender, IndexingItemEventArgs e)
     {
         if (!int.TryParse(e.ValueSet.Id, out var nodeId))
+        {
             return;
+        }
 
         using var context = _umbracoContextFactory.EnsureUmbracoContext();
         var skills = _memberService.GetById(nodeId)?.GetValue<string>("skillsTags");
         if (skills == null)
+        {
             return;
+        }
 
         var names = new List<string>();
         var keys = new List<string>();
@@ -54,7 +60,9 @@ public class SGFMemberIndexComponent : IAsyncComponent
         {
             if (!UdiParser.TryParse(value, out var udi) || udi is not GuidUdi skillUdi ||
                 context.UmbracoContext.Content.GetById(skillUdi.Guid) is not Tag skill)
+            {
                 continue;
+            }
 
             names.Add(string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName);
             keys.Add(skill.Key.ToString());
@@ -63,7 +71,9 @@ public class SGFMemberIndexComponent : IAsyncComponent
 
         var updatedValues = new Dictionary<string, IEnumerable<object>>();
         foreach (var (key, values) in e.ValueSet.Values)
+        {
             updatedValues[key] = values;
+        }
 
         updatedValues["skills"] = names;
         updatedValues["skillKeys"] = keys;

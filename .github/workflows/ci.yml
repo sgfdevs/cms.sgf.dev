@@ -9,6 +9,8 @@ on:
       - src/**
       - tests/**
       - SgfDevs.slnx
+      - .editorconfig
+      - Directory.Build.props
       - .github/workflows/**
 
 permissions:
@@ -32,6 +34,8 @@ jobs:
               - src/**
               - tests/**
               - SgfDevs.slnx
+              - .editorconfig
+              - Directory.Build.props
               - .github/workflows/ci.yml
             workflows:
               - .github/workflows/**
