@@ -31,7 +31,7 @@ public class ImportedPresenterBlockBuilder
         _nonMemberPresenterTypeKey = nonMemberPresenterTypeKey;
     }
 
-    public string Build(Guid presentationKey, IReadOnlyList<ImportedPresenter> presenters, string? publishedPresenters = null)
+    public string? Build(Guid presentationKey, IReadOnlyList<ImportedPresenter> presenters, string? publishedPresenters = null)
     {
         if (presenters.Count == 0)
         {
@@ -48,7 +48,11 @@ public class ImportedPresenterBlockBuilder
         var publishedBlocks = Array.Empty<BlockItemData>();
         if (!string.IsNullOrWhiteSpace(publishedPresenters) && presenters.Any(NeedsPublishedImage))
         {
-            publishedBlocks = JsonSerializer.Deserialize<PublishedPresenters>(publishedPresenters, JsonSerializerOptions.Web)?.ContentData ?? [];
+            publishedBlocks = ReadPublishedBlocks(publishedPresenters);
+            if (publishedBlocks == null)
+            {
+                return null;
+            }
         }
 
         var blocks = presenters.Select(presenter =>
@@ -106,11 +110,44 @@ public class ImportedPresenterBlockBuilder
 
     private sealed record PublishedPresenters(BlockItemData[] ContentData);
 
+    private static BlockItemData[]? ReadPublishedBlocks(string json)
+    {
+        BlockItemData[]? blocks;
+        try
+        {
+            blocks = JsonSerializer.Deserialize<PublishedPresenters>(json, JsonSerializerOptions.Web)?.ContentData;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        if (blocks == null)
+        {
+            return null;
+        }
+
+        foreach (var block in blocks)
+        {
+            if (block == null || block.Key == Guid.Empty || block.ContentTypeKey == Guid.Empty)
+            {
+                return null;
+            }
+
+            if (block.Values is not { Count: > 0 } || block.Values.Any(value => string.IsNullOrWhiteSpace(value?.Alias)))
+            {
+                return null;
+            }
+        }
+
+        return blocks;
+    }
+
     private static bool NeedsPublishedImage(ImportedPresenter presenter) =>
         presenter is ExternalPresenter speaker &&
         !string.IsNullOrWhiteSpace(speaker.SessionizeSpeakerId) &&
-        !string.IsNullOrWhiteSpace(speaker.ProfileImageUrl) &&
-        string.IsNullOrWhiteSpace(speaker.ProfileImageUdi);
+        string.IsNullOrWhiteSpace(speaker.ProfileImageUdi) &&
+        (speaker.SpeakerDetailsMissing || !string.IsNullOrWhiteSpace(speaker.ProfileImageUrl));
 
     private static object Value(string alias, object value) => new
     {

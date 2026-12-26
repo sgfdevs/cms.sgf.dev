@@ -114,8 +114,21 @@ public class SessionizeEventSyncService
                         presentationPlan.Title);
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 var presentationContent = GetOrCreatePresentation(existingPresentations, eventContent.Id, presentationPlan);
-                SavePresentationContent(presentationContent, references.SpringfieldDevsGroupKey, presentationPlan, presentersWithImages, meetupMatch?.EventUrl);
+                var publishedPresenters = presentationContent.Published
+                    ? presentationContent.GetValue<string>(PresentersPropertyAlias, published: true)
+                    : null;
+                var presenterBlocks = _presenterBlockBuilder.Build(presentationContent.Key, presentersWithImages, publishedPresenters);
+                if (presenterBlocks == null)
+                {
+                    _logger.LogWarning(
+                        "Skipping Sessionize session {SessionizeId} because its published presenter blocks could not be read.",
+                        presentationPlan.SessionizeId);
+                    continue;
+                }
+
+                SavePresentationContent(presentationContent, references.SpringfieldDevsGroupKey, presentationPlan, presenterBlocks, meetupMatch?.EventUrl);
                 SaveAndPublishContent(presentationContent, "presentation");
             }
         }
@@ -187,7 +200,7 @@ public class SessionizeEventSyncService
         IContent presentationContent,
         Guid springfieldDevsGroupKey,
         ImportedPresentationPlan presentationPlan,
-        IReadOnlyList<ImportedPresenter> presenters,
+        string presenterBlocks,
         string? meetupUrl)
     {
         presentationContent.Name = presentationPlan.Title;
@@ -204,10 +217,6 @@ public class SessionizeEventSyncService
             presentationContent.SetValue(MeetupUrlPropertyAlias, meetupUrl);
         }
 
-        var publishedPresenters = presentationContent.Published
-            ? presentationContent.GetValue<string>(PresentersPropertyAlias, published: true)
-            : null;
-        var presenterBlocks = _presenterBlockBuilder.Build(presentationContent.Key, presenters, publishedPresenters);
         presentationContent.SetValue(PresentersPropertyAlias, presenterBlocks);
     }
 

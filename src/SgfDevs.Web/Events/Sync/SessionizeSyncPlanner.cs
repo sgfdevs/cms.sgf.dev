@@ -86,7 +86,7 @@ public class SessionizeSyncPlanner
                 detailedSpeaker.ProfilePicture);
         }
 
-        return new ExternalPresenter(speaker.Id, speaker.Name, null);
+        return new ExternalPresenter(speaker.Id, speaker.Name, null, SpeakerDetailsMissing: true);
     }
 
     private static DateTime ToUtc(DateTime dateTime)

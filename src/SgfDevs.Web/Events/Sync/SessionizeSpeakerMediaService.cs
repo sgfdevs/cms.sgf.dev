@@ -12,6 +12,7 @@ using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.PropertyEditors;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Strings;
 using Umbraco.Extensions;
@@ -26,6 +27,7 @@ public class SessionizeSpeakerMediaService
 
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly IMediaService _mediaService;
+    private readonly ICoreScopeProvider _scopeProvider;
     private readonly MediaFileManager _mediaFileManager;
     private readonly IShortStringHelper _shortStringHelper;
     private readonly IContentTypeBaseServiceProvider _contentTypeBaseServiceProvider;
@@ -35,6 +37,7 @@ public class SessionizeSpeakerMediaService
     public SessionizeSpeakerMediaService(
         IHttpClientFactory httpClientFactory,
         IMediaService mediaService,
+        ICoreScopeProvider scopeProvider,
         MediaFileManager mediaFileManager,
         IShortStringHelper shortStringHelper,
         IContentTypeBaseServiceProvider contentTypeBaseServiceProvider,
@@ -43,6 +46,7 @@ public class SessionizeSpeakerMediaService
     {
         _httpClientFactory = httpClientFactory;
         _mediaService = mediaService;
+        _scopeProvider = scopeProvider;
         _mediaFileManager = mediaFileManager;
         _shortStringHelper = shortStringHelper;
         _contentTypeBaseServiceProvider = contentTypeBaseServiceProvider;
@@ -71,28 +75,19 @@ public class SessionizeSpeakerMediaService
 
             if (media.HasIdentity)
             {
-                try
+                using var existingStream = _mediaFileManager.GetFile(media, out _);
+                if (ReferenceEquals(existingStream, Stream.Null) == false &&
+                    StreamsHaveEqualContent(stream, existingStream))
                 {
-                    using var existingStream = _mediaFileManager.GetFile(media, out _);
-                    if (ReferenceEquals(existingStream, Stream.Null) == false &&
-                        StreamsHaveEqualContent(stream, existingStream))
-                    {
-                        return presenter with { ProfileImageUdi = profileImageUdi };
-                    }
-                }
-                catch (Exception exception)
-                {
-                    _logger.LogWarning(
-                        exception,
-                        "Failed to compare the existing Sessionize speaker image for {SpeakerName} ({SpeakerId}); retaining it.",
-                        presenter.Name,
-                        presenter.SessionizeSpeakerId);
                     return presenter with { ProfileImageUdi = profileImageUdi };
                 }
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             var fileName = BuildFileName(presenter);
 
+            // SetValue deletes the previous file before writing the replacement.
+            using var scope = _scopeProvider.CreateCoreScope(scopeFileSystems: true);
             media.SetValue(
                 _mediaFileManager,
                 _mediaUrlGeneratorCollection,
@@ -103,11 +98,15 @@ public class SessionizeSpeakerMediaService
                 stream);
 
             SaveMedia(media);
+            cancellationToken.ThrowIfCancellationRequested();
 
-            return presenter with
+            var completed = scope.Complete();
+            if (!completed)
             {
-                ProfileImageUdi = profileImageUdi
-            };
+                throw new InvalidOperationException("Failed to complete the Sessionize speaker image save.");
+            }
+
+            return presenter with { ProfileImageUdi = profileImageUdi };
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {

@@ -78,6 +78,7 @@ public class SessionizeSyncPlannerTests
         Assert.Equal("Bertram Gilfoyle", presenter.Name);
         Assert.Equal("https://sessionize.example/gilfoyle.jpg", presenter.ProfileImageUrl);
         Assert.Null(presenter.ProfileImageUdi);
+        Assert.False(presenter.SpeakerDetailsMissing);
     }
 
     [Fact]
@@ -110,6 +111,7 @@ public class SessionizeSyncPlannerTests
         Assert.Equal("missing-speaker", presenter.SessionizeSpeakerId);
         Assert.Equal("Dinesh Chugtai", presenter.Name);
         Assert.Null(presenter.ProfileImageUrl);
+        Assert.True(presenter.SpeakerDetailsMissing);
     }
 
     [Fact]
