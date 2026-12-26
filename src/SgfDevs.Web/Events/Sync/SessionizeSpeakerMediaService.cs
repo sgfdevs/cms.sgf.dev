@@ -87,7 +87,7 @@ public class SessionizeSpeakerMediaService
                     BuildFileName(presenter),
                     stream);
 
-                _mediaService.Save(image, SystemUserId);
+                SaveMedia(image);
             }
 
             return presenter with { ProfileImageUdi = new GuidUdi(Constants.UdiEntityType.Media, image.Key).ToString() };
@@ -142,8 +142,16 @@ public class SessionizeSpeakerMediaService
     private IMedia CreateFolder(string name, int parentId)
     {
         var folder = _mediaService.CreateMedia(name, parentId, Constants.Conventions.MediaTypes.Folder, SystemUserId);
-        _mediaService.Save(folder, SystemUserId);
+        SaveMedia(folder);
         return folder;
+    }
+
+    private void SaveMedia(IMedia media)
+    {
+        if (!_mediaService.Save(media, SystemUserId).Success)
+        {
+            throw new InvalidOperationException($"Could not save Sessionize media '{media.Name}'.");
+        }
     }
 
     private static string BuildFileName(ExternalPresenter presenter)
