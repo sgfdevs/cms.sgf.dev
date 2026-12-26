@@ -5,6 +5,14 @@ namespace SgfDevs.Tests;
 
 public class DirectoryTests
 {
+    [Fact]
+    public void SkillFiltersIgnoreEmptyTokensWithoutDroppingUnknownValues()
+    {
+        Assert.Empty(DevsApiController.ParseSkills(null));
+        Assert.Empty(DevsApiController.ParseSkills(["", ", ,"]));
+        Assert.Equal(["12", "34", "unknown"], DevsApiController.ParseSkills(["", ",12,,34,", "unknown", ""]));
+    }
+
     [Theory]
     [InlineData(null)]
     [InlineData("")]

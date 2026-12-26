@@ -99,7 +99,7 @@ public class DevsApiController : Controller
     public ActionResult<IEnumerable<DirectoryResult>> GetSearch(
         [FromQuery] string[]? skills, [FromServices] ILogger<DevsApiController> logger)
     {
-        var filters = string.Join(",", skills ?? []);
+        var filters = ParseSkills(skills);
         if (filters.Length == 0)
             return Ok(BuildCards(PublicMembers(_directoryHelper.GetAllMembers()), 500));
 
@@ -110,7 +110,7 @@ public class DevsApiController : Controller
                 return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
 
             ids = index.Searcher.CreateQuery("member")
-                .GroupedOr(["nodeName", "skillKeys", "skillsTags", "skills", "skillIds"], filters.Split(','))
+                .GroupedOr(["nodeName", "skillKeys", "skillsTags", "skills", "skillIds"], filters)
                 .Execute()
                 .Select(result => int.Parse(result.Id))
                 .ToArray();
@@ -230,6 +230,9 @@ public class DevsApiController : Controller
 
         return Ok();
     }
+
+    internal static string[] ParseSkills(string[]? skills) =>
+        string.Join(',', skills ?? []).Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
 
     private static string SkillLabel(Tag skill) =>
         string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName;
