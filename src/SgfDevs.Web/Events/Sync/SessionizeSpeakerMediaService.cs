@@ -102,7 +102,7 @@ public class SessionizeSpeakerMediaService
                 fileName,
                 stream);
 
-            _mediaService.Save(media, SystemUserId);
+            SaveMedia(media);
 
             return presenter with
             {
@@ -127,6 +127,11 @@ public class SessionizeSpeakerMediaService
         }
 
         var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        if (bytes.Length == 0)
+        {
+            throw new InvalidDataException("Sessionize returned an empty speaker image.");
+        }
+
         return new ReadOnlyMemoryStream(bytes);
     }
 
@@ -143,8 +148,17 @@ public class SessionizeSpeakerMediaService
     private IMedia CreateFolder(string name, int parentId)
     {
         var folder = _mediaService.CreateMedia(name, parentId, Constants.Conventions.MediaTypes.Folder, SystemUserId);
-        _mediaService.Save(folder, SystemUserId);
+        SaveMedia(folder);
         return folder;
+    }
+
+    private void SaveMedia(IMedia media)
+    {
+        var result = _mediaService.Save(media, SystemUserId);
+        if (!result.Success)
+        {
+            throw new InvalidOperationException($"Failed to save Sessionize media: {result.Result?.Result}.");
+        }
     }
 
     private IMedia GetOrCreateSpeakerImage(int folderId, ExternalPresenter presenter)

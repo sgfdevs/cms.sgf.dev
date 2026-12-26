@@ -10,6 +10,10 @@ public class ImportedPresenterBlockBuilderTests
 {
     private static readonly Guid PresentationKey = new("11111111-1111-1111-1111-111111111111");
 
+    private const string OriginalImage = "umb://media/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string ReplacementImage = "umb://media/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    private static readonly ExternalPresenter Speaker = new("speaker-1", "Dinesh Chugtai", "https://sessionize.example/dinesh.jpg");
+
     private readonly ImportedPresenterBlockBuilder _builder = new(
         new Guid("1bdea08d-8393-4e70-85a9-2ca27bef54f1"),
         new Guid("5ff3a2c3-9dc3-4131-8f07-99c2c0a38be5"));
@@ -76,6 +80,62 @@ public class ImportedPresenterBlockBuilderTests
         var second = GetFirstBlockKey(_builder.Build(new Guid("22222222-2222-2222-2222-222222222222"), presenters));
 
         Assert.NotEqual(first, second);
+    }
+
+    [Fact]
+    public void Build_FailedRefreshKeepsThePublishedImageBySpeakerIdNotNameOrPosition()
+    {
+        var published = _builder.Build(PresentationKey, [Speaker with { ProfileImageUdi = OriginalImage }]);
+        var renamed = Speaker with { Name = "Dinesh" };
+        var other = Speaker with { SessionizeSpeakerId = "speaker-2" };
+
+        var result = _builder.Build(PresentationKey, [other, renamed], published);
+
+        Assert.Equal(string.Empty, GetImage(result, 0));
+        Assert.Equal(OriginalImage, GetImage(result, 1));
+    }
+
+    [Fact]
+    public void Build_FailedRefreshUsesEachPresentationsOwnPublishedImage()
+    {
+        var otherKey = new Guid("22222222-2222-2222-2222-222222222222");
+        var first = _builder.Build(PresentationKey, [Speaker with { ProfileImageUdi = OriginalImage }]);
+        var second = _builder.Build(otherKey, [Speaker with { ProfileImageUdi = ReplacementImage }]);
+
+        Assert.Equal(first, _builder.Build(PresentationKey, [Speaker], first));
+        Assert.Equal(second, _builder.Build(otherKey, [Speaker], second));
+        Assert.Equal(string.Empty, GetImage(_builder.Build(otherKey, [Speaker], first)));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void Build_RemovesPublishedImageWhenSourcePictureIsRemoved(string? imageUrl)
+    {
+        var published = _builder.Build(PresentationKey, [Speaker with { ProfileImageUdi = OriginalImage }]);
+        var removed = Speaker with { ProfileImageUrl = imageUrl };
+
+        var result = _builder.Build(PresentationKey, [removed], published);
+
+        Assert.Equal(string.Empty, GetImage(result));
+    }
+
+    [Fact]
+    public void Build_SuccessfulRefreshReplacesPublishedImage()
+    {
+        var published = _builder.Build(PresentationKey, [Speaker with { ProfileImageUdi = OriginalImage }]);
+        var refreshed = Speaker with { ProfileImageUdi = ReplacementImage };
+
+        var result = _builder.Build(PresentationKey, [refreshed], published);
+
+        Assert.Equal(ReplacementImage, GetImage(result));
+    }
+
+    private static string? GetImage(string payload, int index = 0)
+    {
+        var values = JsonElement.Parse(payload).GetProperty("contentData")[index].GetProperty("values");
+        var image = values.EnumerateArray().Single(value => value.GetProperty("alias").GetString() == "profileImage");
+        return image.GetProperty("value").GetString();
     }
 
     private static Guid GetFirstBlockKey(string payload)

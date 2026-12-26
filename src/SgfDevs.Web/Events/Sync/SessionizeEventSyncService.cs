@@ -204,7 +204,11 @@ public class SessionizeEventSyncService
             presentationContent.SetValue(MeetupUrlPropertyAlias, meetupUrl);
         }
 
-        presentationContent.SetValue(PresentersPropertyAlias, _presenterBlockBuilder.Build(presentationContent.Key, presenters));
+        var publishedPresenters = presentationContent.Published
+            ? presentationContent.GetValue<string>(PresentersPropertyAlias, published: true)
+            : null;
+        var presenterBlocks = _presenterBlockBuilder.Build(presentationContent.Key, presenters, publishedPresenters);
+        presentationContent.SetValue(PresentersPropertyAlias, presenterBlocks);
     }
 
     private async Task<IReadOnlyList<ImportedPresenter>> ImportPresenterImagesAsync(

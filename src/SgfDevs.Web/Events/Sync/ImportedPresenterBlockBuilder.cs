@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using SgfDevs.Events.Sync.Sessionize;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Services;
 
 namespace SgfDevs.Events.Sync;
@@ -30,7 +31,7 @@ public class ImportedPresenterBlockBuilder
         _nonMemberPresenterTypeKey = nonMemberPresenterTypeKey;
     }
 
-    public string Build(Guid presentationKey, IReadOnlyList<ImportedPresenter> presenters)
+    public string Build(Guid presentationKey, IReadOnlyList<ImportedPresenter> presenters, string? publishedPresenters = null)
     {
         if (presenters.Count == 0)
         {
@@ -44,21 +45,23 @@ public class ImportedPresenterBlockBuilder
             ?? _contentTypeService?.Get(NonMemberPresenterAlias)?.Key
             ?? throw new InvalidOperationException($"Could not find content type '{NonMemberPresenterAlias}'.");
 
+        var publishedBlocks = Array.Empty<BlockItemData>();
+        if (!string.IsNullOrWhiteSpace(publishedPresenters) && presenters.Any(NeedsPublishedImage))
+        {
+            publishedBlocks = JsonSerializer.Deserialize<PublishedPresenters>(publishedPresenters, JsonSerializerOptions.Web)?.ContentData ?? [];
+        }
+
         var blocks = presenters.Select(presenter =>
         {
-            var (contentTypeKey, identity, values) = presenter switch
+            var (contentTypeKey, key, values) = presenter switch
             {
                 MemberPresenter member => (
                     presenterPickerTypeKey,
-                    member.MemberKey.ToString("N"),
+                    BuildBlockKey(presentationKey, member.MemberKey.ToString("N")),
                     new[] { Value("member", new GuidUdi(Constants.UdiEntityType.Member, member.MemberKey).ToString()) }),
-                ExternalPresenter speaker => (
-                    nonMemberPresenterTypeKey,
-                    string.IsNullOrWhiteSpace(speaker.SessionizeSpeakerId) ? speaker.Name : speaker.SessionizeSpeakerId,
-                    new[] { Value("presenterName", speaker.Name), Value("profileImage", speaker.ProfileImageUdi ?? string.Empty) })
+                ExternalPresenter speaker => ExternalBlock(speaker)
             };
 
-            var key = BuildBlockKey(presentationKey, identity);
             return new { key, contentData = new { contentTypeKey, key, values } };
         }).ToList();
 
@@ -85,9 +88,31 @@ public class ImportedPresenterBlockBuilder
         };
 
         return JsonSerializer.Serialize(payload);
+
+        (Guid ContentTypeKey, Guid Key, object[] Values) ExternalBlock(ExternalPresenter speaker)
+        {
+            var identity = string.IsNullOrWhiteSpace(speaker.SessionizeSpeakerId) ? speaker.Name : speaker.SessionizeSpeakerId;
+            var key = BuildBlockKey(presentationKey, identity);
+            object image = speaker.ProfileImageUdi ?? string.Empty;
+            if (NeedsPublishedImage(speaker))
+            {
+                var block = publishedBlocks.FirstOrDefault(item => item.Key == key && item.ContentTypeKey == nonMemberPresenterTypeKey);
+                image = block?.Values.FirstOrDefault(value => value.Alias == "profileImage")?.Value ?? string.Empty;
+            }
+
+            return (nonMemberPresenterTypeKey, key, [Value("presenterName", speaker.Name), Value("profileImage", image)]);
+        }
     }
 
-    private static object Value(string alias, string value) => new
+    private sealed record PublishedPresenters(BlockItemData[] ContentData);
+
+    private static bool NeedsPublishedImage(ImportedPresenter presenter) =>
+        presenter is ExternalPresenter speaker &&
+        !string.IsNullOrWhiteSpace(speaker.SessionizeSpeakerId) &&
+        !string.IsNullOrWhiteSpace(speaker.ProfileImageUrl) &&
+        string.IsNullOrWhiteSpace(speaker.ProfileImageUdi);
+
+    private static object Value(string alias, object value) => new
     {
         alias,
         culture = (string?)null,
