@@ -6,6 +6,7 @@ riderModule.iml
 /.idea
 /.vs
 .env
+*.bak
 **/[Uu]mbraco/models/ood.flag
 **/[Uu]mbraco/Data/
 **/[Uu]mbraco/Logs/
