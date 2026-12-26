@@ -42,11 +42,11 @@ public class DirectoryHelper
         return tagGroup?.Children<Tag>().ToList() ?? [];
     }
 
-    public IEnumerable<IMember> GetAllMembers()
-    {
-        var allMembers = _memberService.GetAll(0, 500, out long totalRecords)
-            .Where(u => !string.IsNullOrEmpty(u.GetValue<string>("City")) && !string.IsNullOrEmpty(u.GetValue<string>("State"))).OrderByDescending(d => d.CreateDate);
+    public IEnumerable<IMember> GetAllMembers() =>
+        GetMembersWithLocation().OrderByDescending(member => member.CreateDate);
 
-        return allMembers;
-    }
+    public IEnumerable<IMember> GetMembersWithLocation() =>
+        _memberService.GetAll(0, 500, out _)
+            .Where(member => !string.IsNullOrEmpty(member.GetValue<string>("City"))
+                && !string.IsNullOrEmpty(member.GetValue<string>("State")));
 }

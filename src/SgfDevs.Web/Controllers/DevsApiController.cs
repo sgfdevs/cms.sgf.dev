@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Threading.Tasks;
 using Examine;
@@ -93,15 +94,22 @@ public class DevsApiController : Controller
             new SkillFilter(SkillLabel(skill), skill.Id, skill.Key, false)));
     }
 
+    private const string DirectoryTotalHeader = "X-Directory-Total";
+
     [HttpGet("api/directory/search")]
-    [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status200OK, Description =
+        $"With includeTotal=true, the {DirectoryTotalHeader} header contains the unfiltered directory count, even when no skills match.")]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable, "application/problem+json")]
     public ActionResult<IEnumerable<DirectoryResult>> GetSearch(
-        [FromQuery] string[]? skills, [FromServices] ILogger<DevsApiController> logger)
+        [FromQuery] string[]? skills, [FromServices] ILogger<DevsApiController> logger,
+        [FromQuery] bool includeTotal = false)
     {
         var filters = ParseSkills(skills);
         if (filters.Length == 0)
-            return Ok(BuildCards(PublicMembers(_directoryHelper.GetAllMembers()), 500));
+        {
+            var directory = PublicMembers(_directoryHelper.GetAllMembers()).ToList();
+            return SearchResults(Response.Headers, BuildCards(directory, 500), includeTotal ? directory.Count : null);
+        }
 
         int[] ids;
         try
@@ -121,11 +129,20 @@ public class DevsApiController : Controller
             return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
+        int? total = includeTotal ? PublicMembers(_directoryHelper.GetMembersWithLocation()).Count() : null;
         if (ids.Length == 0)
-            return Ok(Array.Empty<DirectoryResult>());
+            return SearchResults(Response.Headers, [], total);
 
         var members = PublicMembers(_memberService.GetAllMembers(ids)).OrderBy(member => member.Name);
-        return Ok(BuildCards(members, 500));
+        return SearchResults(Response.Headers, BuildCards(members, 500), total);
+    }
+
+    internal static OkObjectResult SearchResults(IHeaderDictionary headers, IEnumerable<DirectoryResult> cards, int? total)
+    {
+        if (total.HasValue)
+            headers[DirectoryTotalHeader] = total.Value.ToString(CultureInfo.InvariantCulture);
+
+        return new OkObjectResult(cards);
     }
 
     [HttpGet("api/directory/featured")]
