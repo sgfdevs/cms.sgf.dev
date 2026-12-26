@@ -16,7 +16,7 @@ dotnet run --project src/SgfDevs.Web
 
 The seeder sets up Umbraco with sample pages, images and member accounts. Run it once, with the CMS stopped.
 
-Open the [Umbraco backoffice](http://localhost:15084/umbraco/). You can skip the seeder on future runs.
+Open [localhost:15084](http://localhost:15084/). The CMS redirects you to the Umbraco backoffice. You can skip the seeder on future runs.
 
 To stop the CMS, press `Ctrl+C`, then run `docker compose down`. Your changes and uploads will still be there next time.
 

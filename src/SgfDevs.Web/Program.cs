@@ -10,6 +10,7 @@ using SgfDevs;
 using SgfDevs.Configuration;
 using SgfDevs.HealthChecks;
 using SgfDevs.Newsletter;
+using Umbraco.Cms.Core;
 using Umbraco.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -57,6 +58,8 @@ app.MapGet("/robots.txt", (IOptions<SiteFeaturesOptions> siteFeatures) =>
         "text/plain"
     )
 ).AllowAnonymous();
+
+app.Map("/", () => Results.LocalRedirect(Constants.System.DefaultUmbracoPath));
 
 app.UseUmbraco()
     .WithMiddleware(u =>
