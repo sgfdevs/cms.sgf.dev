@@ -42,10 +42,13 @@ The Local profile enables Umbraco's Delivery API. Its OpenAPI document is availa
 
 On first startup, collection queries can return no results while Umbraco builds its index. You can still fetch individual pages by path.
 
-## Running tests
+## Checking C# style and running tests
+
+Use multiline braces for `if`, `else` and loops, including early returns. Auto-properties can stay on one line. The solution build checks these rules in the CMS, seeder and tests.
 
 ```sh
-dotnet test
+dotnet build SgfDevs.slnx
+dotnet test --no-build
 ```
 
 ## Resetting your local CMS

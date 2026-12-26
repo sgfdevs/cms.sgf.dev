@@ -6,5 +6,11 @@ end_of_line = lf
 insert_final_newline = true
 trim_trailing_whitespace = true
 
+[*.cs]
+csharp_prefer_braces = true
+dotnet_diagnostic.IDE0011.severity = error
+csharp_style_allow_embedded_statements_on_same_line_experimental = false
+dotnet_diagnostic.IDE2001.severity = error
+
 [*.md]
 trim_trailing_whitespace = false

@@ -42,7 +42,9 @@ internal sealed class DeployedSchema : IEnvironmentPermissionsConfigurator
 
         var schema = provider.GetRequiredService<ISyncConfigService>().GetSetSettings(SchemaSet);
         if (schema.HandlerDefaults.Enabled || schema.Handlers.Count == 0)
+        {
             throw new InvalidOperationException("GitSchema must explicitly enable its handlers.");
+        }
 
         var options = new SyncHandlerOptions(SchemaSet, HandlerActions.Import);
         var files = provider.GetRequiredService<ISyncFileService>();
@@ -53,7 +55,9 @@ internal sealed class DeployedSchema : IEnvironmentPermissionsConfigurator
                 ?? throw new InvalidOperationException($"Unavailable schema handler: {alias}.");
             var errors = await files.VerifyFolderAsync($"{SchemaFolder}/{handler.DefaultFolder}", "config");
             if (errors.Count > 0)
+            {
                 throw new InvalidOperationException($"Invalid {alias} schema: {string.Join("; ", errors)}");
+            }
         }
 
         var sync = provider.GetRequiredService<ISyncService>();
@@ -61,8 +65,13 @@ internal sealed class DeployedSchema : IEnvironmentPermissionsConfigurator
 
         var missing = schema.Handlers.Keys.Except(results.Select(item => item.HandlerAlias)).ToList();
         if (missing.Count > 0)
+        {
             throw new InvalidOperationException($"No schema results for: {string.Join(", ", missing)}.");
+        }
+
         if (results.ContainsErrors())
+        {
             throw new InvalidOperationException($"Git schema import failed with {results.CountErrors()} errors.");
+        }
     }
 }

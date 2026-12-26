@@ -27,7 +27,9 @@ public class MemberConverter(
     {
         if (content is not IPublishedMember { IsApproved: true } ||
             content.ContentType is not { ItemType: Member.ModelItemType, Alias: Member.ModelTypeAlias })
+        {
             return null;
+        }
 
         var member = FromContent(content);
         return new PublicMember(

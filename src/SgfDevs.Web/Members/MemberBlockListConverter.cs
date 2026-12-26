@@ -25,7 +25,9 @@ public sealed class MemberBlockListConverter(
     public override bool IsConverter(IPublishedPropertyType propertyType)
     {
         if (!base.IsConverter(propertyType))
+        {
             return false;
+        }
 
         var key = keys.GetKeyForId(propertyType.DataType.Id, UmbracoObjectTypes.DataType).Result;
         return key == Presenter || key == Leaders;

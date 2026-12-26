@@ -8,13 +8,19 @@ internal sealed class EventSyncOptionsValidator : IValidateOptions<EventSyncOpti
     public ValidateOptionsResult Validate(string? name, EventSyncOptions options)
     {
         if (!options.EventSyncEnabled)
+        {
             return ValidateOptionsResult.Success;
+        }
 
         if (!IsHttpUrl(options.Sessionize.BaseUrl))
+        {
             return ValidateOptionsResult.Fail("SGFDevs:Sessionize:BaseUrl must be an absolute HTTP or HTTPS URL when event sync is enabled.");
+        }
 
         if (options.MeetupApi.IsConfigured && !IsHttpUrl(options.MeetupApi.BaseUrl))
+        {
             return ValidateOptionsResult.Fail("SGFDevs:MeetupApi:BaseUrl must be an absolute HTTP or HTTPS URL.");
+        }
 
         try
         {

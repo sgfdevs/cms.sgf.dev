@@ -24,7 +24,9 @@ public class NewsletterHelper
     public async Task<bool> Subscribe(string email)
     {
         if (string.IsNullOrWhiteSpace(_endpoint) || string.IsNullOrWhiteSpace(_listId))
+        {
             return false;
+        }
 
         try
         {

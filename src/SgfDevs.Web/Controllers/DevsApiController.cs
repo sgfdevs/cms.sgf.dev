@@ -77,8 +77,7 @@ public class DevsApiController : Controller
     [Route("api/tags/skills")]
     public IEnumerable<string> GetAllSkills()
     {
-        var skills = _directoryHelper.GetSkills().ToList();
-        return skills.Select(x => string.IsNullOrEmpty(x.DisplayName) ? x.Name : x.DisplayName);
+        return _directoryHelper.GetSkills().Select(SkillLabel);
     }
 
     [HttpGet("api/directory/filters/skills")]
@@ -94,20 +93,27 @@ public class DevsApiController : Controller
         [FromQuery] int[]? skills, [FromServices] ILogger<DevsApiController> logger)
     {
         if (skills is not { Length: > 0 })
+        {
             return DirectoryMembers(featured: false);
+        }
 
-        int[] ids;
+        int[] ids = [];
         try
         {
             if (!_examineManager.TryGetIndex(Constants.UmbracoIndexes.MembersIndexName, out var index))
+            {
                 return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
+            }
 
             var terms = SkillTerms(skills);
-            ids = terms.Length == 0 ? [] : index.Searcher.CreateQuery("member")
-                .GroupedOr(["skillIds"], terms)
-                .Execute()
-                .Select(result => int.Parse(result.Id))
-                .ToArray();
+            if (terms.Length > 0)
+            {
+                ids = index.Searcher.CreateQuery("member")
+                    .GroupedOr(["skillIds"], terms)
+                    .Execute()
+                    .Select(result => int.Parse(result.Id))
+                    .ToArray();
+            }
         }
         catch (Exception exception)
         {
@@ -117,10 +123,12 @@ public class DevsApiController : Controller
 
         var total = _directoryHelper.GetDirectoryMembers().Count();
         if (ids.Length == 0)
+        {
             return new DirectoryResponse(total, []);
+        }
 
         var members = PublicMembers(_memberService.GetAllMembers(ids)).OrderBy(member => member.Name);
-        return new DirectoryResponse(total, BuildCards(members, 500));
+        return new DirectoryResponse(total, BuildCards(members, width: 500));
     }
 
     [HttpGet("api/directory/featured")]
@@ -130,7 +138,8 @@ public class DevsApiController : Controller
     {
         var members = _directoryHelper.GetDirectoryMembers().OrderByDescending(member => member.CreateDate).ToList();
         var selected = featured ? members.GetDailyRandomItems(15) : members;
-        return new DirectoryResponse(members.Count, BuildCards(PublicMembers(selected), featured ? 250 : 500));
+        var imageWidth = featured ? 250 : 500;
+        return new DirectoryResponse(members.Count, BuildCards(PublicMembers(selected), imageWidth));
     }
 
     [HttpGet("api/members/{username}")]
@@ -140,7 +149,9 @@ public class DevsApiController : Controller
         [FromServices] IScopeProvider scopes, [FromServices] IMemberRepository repository)
     {
         if (!IsProfileUsername(username))
+        {
             return Problem(statusCode: StatusCodes.Status404NotFound);
+        }
 
         using var scope = scopes.CreateScope(autoComplete: true);
         var query = scope.SqlContext.Query<IMember>()
@@ -148,7 +159,9 @@ public class DevsApiController : Controller
         var matches = PublicMembers(repository.Get(query))
             .Where(m => string.Equals(m.Username, username, StringComparison.OrdinalIgnoreCase));
         if (matches.Take(2).ToList() is not [var member])
+        {
             return Problem(statusCode: StatusCodes.Status404NotFound);
+        }
 
         return new MemberProfileResult(
             $"{member.FirstName} {member.LastName}",
@@ -177,11 +190,15 @@ public class DevsApiController : Controller
     {
         var currentMember = await _memberManager.GetCurrentMemberAsync();
         if (currentMember == null || _memberManager.AsPublishedMember(currentMember) is not { } content)
+        {
             return Forbid();
+        }
 
         var username = _memberConverter.FromContent(content).Username;
         if (string.IsNullOrWhiteSpace(username))
+        {
             return Forbid();
+        }
 
         if (Request.Form.Files.Count > 0)
         {
@@ -193,7 +210,9 @@ public class DevsApiController : Controller
                 var newFileName = username + filesExtension;
                 var membersMediaFolder = _mediaService.GetRootMedia().FirstOrDefault(x => x.Name.InvariantEquals("Members"));
                 if (membersMediaFolder == null)
+                {
                     return Problem("The Members media folder is missing.");
+                }
 
                 var media = _mediaService.CreateMedia(username, membersMediaFolder, Constants.Conventions.MediaTypes.Image);
 
@@ -230,7 +249,11 @@ public class DevsApiController : Controller
     }
 
     internal static string[] SkillTerms(int[] skills) =>
-        skills.Where(id => id > 0).Distinct().Select(id => id.ToString(CultureInfo.InvariantCulture)).ToArray();
+        skills
+            .Where(id => id > 0)
+            .Distinct()
+            .Select(id => id.ToString(CultureInfo.InvariantCulture))
+            .ToArray();
 
     private static string SkillLabel(Tag skill) =>
         string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName;
