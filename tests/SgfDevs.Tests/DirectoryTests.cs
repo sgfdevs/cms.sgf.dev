@@ -1,4 +1,5 @@
 using System.Text.Json;
+using SgfDevs.Members;
 using SGFDevs.Controllers;
 using SGFDevs.ViewModels;
 using Xunit;
@@ -7,6 +8,37 @@ namespace SgfDevs.Tests;
 
 public class DirectoryTests
 {
+    [Fact]
+    public void SkillsUseTheConfiguredContentRoot()
+    {
+        var key = Guid.NewGuid();
+        Assert.Equal(key, DirectoryHelper.SkillGroupKey(new() { ObjectType = "content", StartNodeId = key }));
+    }
+
+    [Theory]
+    [InlineData("media")]
+    [InlineData("member")]
+    public void SkillsRejectNonContentRoots(string objectType)
+    {
+        Assert.Null(DirectoryHelper.SkillGroupKey(new() { ObjectType = objectType, StartNodeId = Guid.NewGuid() }));
+    }
+
+    [Fact]
+    public void SkillsRequireAStaticRoot()
+    {
+        Assert.Null(DirectoryHelper.SkillGroupKey(null));
+        Assert.Null(DirectoryHelper.SkillGroupKey(new() { ObjectType = "content" }));
+        Assert.Null(DirectoryHelper.SkillGroupKey(new() { ObjectType = "content", StartNodeId = Guid.Empty }));
+        Assert.Null(DirectoryHelper.SkillGroupKey(new()
+        {
+            ObjectType = "content", StartNodeId = Guid.NewGuid(), DynamicRoot = new()
+        }));
+        Assert.Null(DirectoryHelper.SkillGroupKey(new()
+        {
+            ObjectType = "content", StartNodeId = Guid.NewGuid(), StartNodeQuery = "$root"
+        }));
+    }
+
     [Fact]
     public void SkillTermsKeepDistinctPositiveIdsIncludingUnknownOnes()
     {

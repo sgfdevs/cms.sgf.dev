@@ -75,15 +75,17 @@ public class DevsApiController : Controller
 
     // GET
     [Route("api/tags/skills")]
-    public IEnumerable<string> GetAllSkills()
+    public async Task<IEnumerable<string>> GetAllSkills()
     {
-        return _directoryHelper.GetSkills().Select(SkillLabel);
+        var skills = await _directoryHelper.GetSkillsAsync();
+        return skills.Select(SkillLabel);
     }
 
     [HttpGet("api/directory/filters/skills")]
-    public ActionResult<IEnumerable<SkillFilter>> GetSkillsFilters()
+    public async Task<ActionResult<IEnumerable<SkillFilter>>> GetSkillsFilters()
     {
-        return Ok(_directoryHelper.GetSkills().Select(skill => new SkillFilter(skill.Id, SkillLabel(skill))));
+        var skills = await _directoryHelper.GetSkillsAsync();
+        return Ok(skills.Select(skill => new SkillFilter(skill.Id, SkillLabel(skill))));
     }
 
     [HttpGet("api/directory/search")]
