@@ -1,8 +1,6 @@
 ﻿using System;
-using System.Collections.Generic;
 using System.Net.Http;
 using System.Net.Http.Json;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 
@@ -30,30 +28,23 @@ public class NewsletterHelper
 
         try
         {
-
-            var request = new HttpRequestMessage
+            using var client = _httpClientFactory.CreateClient();
+            using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint)
             {
-                Method = HttpMethod.Post,
-                RequestUri = new Uri(_endpoint),
-                Content = JsonContent.Create(new Dictionary<string, object>
-                {
-                    { "email", email },
-                    { "list_uuids", new [] { _listId } },
-                })
+                Content = JsonContent.Create(new { email, list_uuids = new[] { _listId } })
             };
 
-            var client = _httpClientFactory.CreateClient();
+            using var response = await client.SendAsync(request);
+            if (!response.IsSuccessStatusCode)
+            {
+                return false;
+            }
 
-            var response = await client.SendAsync(request);
-            var jsonStream = await response.Content.ReadAsStreamAsync();
-
-            var result = await JsonSerializer.DeserializeAsync<SubscribeResponseDto>(jsonStream);
-
+            var result = await response.Content.ReadFromJsonAsync<SubscribeResponseDto>();
             return result?.Data == true;
         }
-        catch (Exception e)
+        catch (Exception)
         {
-            Console.WriteLine(e);
             return false;
         }
     }
