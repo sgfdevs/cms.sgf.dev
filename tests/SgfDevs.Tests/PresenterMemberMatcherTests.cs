@@ -17,9 +17,13 @@ public class PresenterMemberMatcherTests
             ["bertram gilfoyle"] = [memberKey]
         });
 
-        var result = Assert.Single(matcher.MatchPresenters([new ExternalPresenter("speaker-1", "Bertram   Gilfoyle", null)]));
+        var presenter = new ExternalPresenter("speaker-1", "Bertram   Gilfoyle", null);
 
-        Assert.True(result is MemberPresenter member && member.MemberKey == memberKey);
+        var results = matcher.MatchPresenters([presenter]);
+
+        var result = Assert.Single(results);
+        var member = Assert.IsAssignableFrom<MemberPresenter>(result.Value);
+        Assert.Equal(memberKey, member.MemberKey);
     }
 
     [Fact]
@@ -27,9 +31,14 @@ public class PresenterMemberMatcherTests
     {
         var matcher = CreateMatcher(new Dictionary<string, IReadOnlyList<Guid>>());
 
-        var result = Assert.Single(matcher.MatchPresenters([new ExternalPresenter("speaker-1", "Bertram Gilfoyle", null)]));
+        var presenter = new ExternalPresenter("speaker-1", "Bertram Gilfoyle", null);
 
-        Assert.True(result is ExternalPresenter { SessionizeSpeakerId: "speaker-1", Name: "Bertram Gilfoyle" });
+        var results = matcher.MatchPresenters([presenter]);
+
+        var result = Assert.Single(results);
+        var external = Assert.IsAssignableFrom<ExternalPresenter>(result.Value);
+        Assert.Equal("speaker-1", external.SessionizeSpeakerId);
+        Assert.Equal("Bertram Gilfoyle", external.Name);
     }
 
     [Fact]
@@ -40,9 +49,14 @@ public class PresenterMemberMatcherTests
             ["bertram gilfoyle"] = [Guid.NewGuid(), Guid.NewGuid()]
         });
 
-        var result = Assert.Single(matcher.MatchPresenters([new ExternalPresenter("speaker-1", "Bertram Gilfoyle", null)]));
+        var presenter = new ExternalPresenter("speaker-1", "Bertram Gilfoyle", null);
 
-        Assert.True(result is ExternalPresenter { SessionizeSpeakerId: "speaker-1", Name: "Bertram Gilfoyle" });
+        var results = matcher.MatchPresenters([presenter]);
+
+        var result = Assert.Single(results);
+        var external = Assert.IsAssignableFrom<ExternalPresenter>(result.Value);
+        Assert.Equal("speaker-1", external.SessionizeSpeakerId);
+        Assert.Equal("Bertram Gilfoyle", external.Name);
     }
 
     [Fact]
@@ -55,9 +69,13 @@ public class PresenterMemberMatcherTests
             ["Bertram   Gilfoyle"] = [memberKey]
         });
 
-        var result = Assert.Single(matcher.MatchPresenters([new ExternalPresenter("speaker-1", "Bertram   Gilfoyle", null)]));
+        var presenter = new ExternalPresenter("speaker-1", "Bertram   Gilfoyle", null);
 
-        Assert.True(result is MemberPresenter member && member.MemberKey == memberKey);
+        var results = matcher.MatchPresenters([presenter]);
+
+        var result = Assert.Single(results);
+        var member = Assert.IsAssignableFrom<MemberPresenter>(result.Value);
+        Assert.Equal(memberKey, member.MemberKey);
     }
 
     private static PresenterMemberMatcher CreateMatcher(IReadOnlyDictionary<string, IReadOnlyList<Guid>> resultsBySearchTerm)
