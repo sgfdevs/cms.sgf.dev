@@ -114,21 +114,8 @@ public class SessionizeEventSyncService
                         presentationPlan.Title);
                 }
 
-                cancellationToken.ThrowIfCancellationRequested();
                 var presentationContent = GetOrCreatePresentation(existingPresentations, eventContent.Id, presentationPlan);
-                var publishedPresenters = presentationContent.Published
-                    ? presentationContent.GetValue<string>(PresentersPropertyAlias, published: true)
-                    : null;
-                var presenterBlocks = _presenterBlockBuilder.Build(presentationContent.Key, presentersWithImages, publishedPresenters);
-                if (presenterBlocks == null)
-                {
-                    _logger.LogWarning(
-                        "Skipping Sessionize session {SessionizeId} because its published presenter blocks could not be read.",
-                        presentationPlan.SessionizeId);
-                    continue;
-                }
-
-                SavePresentationContent(presentationContent, references.SpringfieldDevsGroupKey, presentationPlan, presenterBlocks, meetupMatch?.EventUrl);
+                SavePresentationContent(presentationContent, references.SpringfieldDevsGroupKey, presentationPlan, presentersWithImages, meetupMatch?.EventUrl);
                 SaveAndPublishContent(presentationContent, "presentation");
             }
         }
@@ -200,7 +187,7 @@ public class SessionizeEventSyncService
         IContent presentationContent,
         Guid springfieldDevsGroupKey,
         ImportedPresentationPlan presentationPlan,
-        string presenterBlocks,
+        IReadOnlyList<ImportedPresenter> presenters,
         string? meetupUrl)
     {
         presentationContent.Name = presentationPlan.Title;
@@ -217,7 +204,7 @@ public class SessionizeEventSyncService
             presentationContent.SetValue(MeetupUrlPropertyAlias, meetupUrl);
         }
 
-        presentationContent.SetValue(PresentersPropertyAlias, presenterBlocks);
+        presentationContent.SetValue(PresentersPropertyAlias, _presenterBlockBuilder.Build(presentationContent.Key, presenters));
     }
 
     private async Task<IReadOnlyList<ImportedPresenter>> ImportPresenterImagesAsync(
@@ -229,9 +216,7 @@ public class SessionizeEventSyncService
 
         foreach (var presenter in presenters)
         {
-            if (presenter is not ExternalPresenter speaker ||
-                string.IsNullOrWhiteSpace(speaker.ProfileImageUrl) ||
-                string.IsNullOrWhiteSpace(speaker.SessionizeSpeakerId))
+            if (presenter is not ExternalPresenter speaker || string.IsNullOrWhiteSpace(speaker.SessionizeSpeakerId))
             {
                 enrichedPresenters.Add(presenter);
                 continue;

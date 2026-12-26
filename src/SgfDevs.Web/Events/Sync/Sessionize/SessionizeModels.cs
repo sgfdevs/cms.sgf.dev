@@ -54,5 +54,4 @@ public record ExternalPresenter(
     string SessionizeSpeakerId,
     string Name,
     string? ProfileImageUrl,
-    string? ProfileImageUdi = null,
-    bool SpeakerDetailsMissing = false);
+    string? ProfileImageUdi = null);
