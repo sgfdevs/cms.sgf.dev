@@ -48,7 +48,7 @@ public class AccountSessionController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> Login([FromBody] MemberLoginRequest request)
     {
-        using var scope = scopes.CreateCoreScope();
+        using var scope = scopes.CreateCoreScope(repositoryCacheMode: RepositoryCacheMode.None);
         scope.EagerWriteLock(Constants.Locks.MemberTree);
 
         var username = request.Username.Trim();

@@ -74,7 +74,7 @@ public class PasswordRecoveryController(
         [FromServices] ICoreScopeProvider scopes,
         [FromServices] IMemberService memberService)
     {
-        using var scope = scopes.CreateCoreScope();
+        using var scope = scopes.CreateCoreScope(repositoryCacheMode: RepositoryCacheMode.None);
         scope.EagerWriteLock(Constants.Locks.MemberTree);
 
         var member = await members.FindByIdAsync(model.MemberId);
