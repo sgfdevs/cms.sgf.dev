@@ -154,6 +154,7 @@ public class DevsApiController : Controller
 
         return new MemberProfileResult(
             $"{member.FirstName} {member.LastName}",
+            member.Name,
             member.JobTitle,
             $"{member.City}, {member.State}",
             member.ProfileImage?.GetImageUrl(width: 800) ?? "/images/pipey.jpg",

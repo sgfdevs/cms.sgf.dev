@@ -4,6 +4,7 @@ namespace SGFDevs.ViewModels;
 
 public sealed record MemberProfileResult(
     string Name,
+    string DisplayName,
     string? JobTitle,
     string Location,
     string Image,
