@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
+using Sentry.AspNetCore;
 using SgfDevs;
 using SgfDevs.Configuration;
 using SgfDevs.HealthChecks;
@@ -22,6 +23,18 @@ if (builder.Environment.IsEnvironment("Local"))
 else
 {
     builder.WebHost.UseSentry();
+    builder.Services.AddOptions<SentryAspNetCoreOptions>()
+        .Configure<IHttpContextAccessor>((options, accessor) =>
+        {
+            bool IsPrivateRequest()
+            {
+                var path = accessor.HttpContext?.Request.Path ?? PathString.Empty;
+                return path.StartsWithSegments("/api/account") || path.StartsWithSegments("/api/newsletter");
+            }
+
+            options.SetBeforeSend(error => IsPrivateRequest() ? null : error);
+            options.SetBeforeSendTransaction(transaction => IsPrivateRequest() ? null : transaction);
+        });
 }
 
 builder.Services.AddHealthChecks()
