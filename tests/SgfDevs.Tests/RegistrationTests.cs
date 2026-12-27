@@ -40,6 +40,19 @@ public class RegistrationTests
     }
 
     [Theory]
+    [InlineData(256, true)]
+    [InlineData(257, false)]
+    public void RegistrationAndResetRespectTheLoginPasswordLengthLimit(int length, bool expected)
+    {
+        var password = "Example1!".PadRight(length, 'x');
+        var registration = new ValidationContext(new RegisterModel()) { MemberName = nameof(RegisterModel.Password) };
+        var reset = new ValidationContext(new ResetPasswordModel()) { MemberName = nameof(ResetPasswordModel.Password) };
+
+        Assert.Equal(expected, Validator.TryValidateProperty(password, registration, null));
+        Assert.Equal(expected, Validator.TryValidateProperty(password, reset, null));
+    }
+
+    [Theory]
     [InlineData(nameof(RegisterModel.FirstName), " ", "The First Name field is required.")]
     [InlineData(nameof(RegisterModel.LastName), "", "The Last Name field is required.")]
     [InlineData(nameof(RegisterModel.Email), "invalid", "The Email field is not a valid e-mail address.")]

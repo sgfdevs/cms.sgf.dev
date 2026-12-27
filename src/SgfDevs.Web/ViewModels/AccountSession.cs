@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using SgfDevs.Models;
 
 namespace SGFDevs.ViewModels;
 
@@ -24,6 +25,6 @@ public sealed class MemberLoginRequest
 
     [Required]
     [DataType(DataType.Password)]
-    [StringLength(256)]
+    [StringLength(PasswordValidationRules.MaximumLength)]
     public string Password { get; init; } = string.Empty;
 }

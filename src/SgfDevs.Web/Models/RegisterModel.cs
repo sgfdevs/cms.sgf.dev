@@ -26,6 +26,7 @@ public sealed class RegisterModel
 
     [Required]
     [DataType(DataType.Password)]
+    [StringLength(PasswordValidationRules.MaximumLength)]
     [RegularExpression(PasswordValidationRules.Pattern, ErrorMessage = PasswordValidationRules.ErrorMessage)]
     public string Password { get; set; } = string.Empty;
 
