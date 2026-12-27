@@ -26,6 +26,12 @@ Sign in to the local backoffice with `admin@example.test` and `LocalAdmin!123`.
 
 Mailpit catches email from the local CMS. Open your inbox at [localhost:18025](http://localhost:18025/).
 
+## Password reset links
+
+Set `SGFDevs:Site:PublicOrigin` to the public SvelteKit origin, not the CMS address. For local development, set `SGFDevs__Site__PublicOrigin=http://localhost:5173` if SvelteKit runs on port 5173. Use HTTPS except on loopback. Don't include a path, query string, fragment or credentials.
+
+The CMS gets the reset page path from the published Reset Password page under Home. Password recovery is unavailable if the origin is missing or invalid, the page is unpublished or email isn't configured.
+
 ## Working with Umbraco
 
 We use [uSync](https://docs.jumoo.co.uk/usync/) to keep the Umbraco schema in Git. For example, adding a field to the Event document type changes the schema. Filling in that field for a specific event changes the content.
