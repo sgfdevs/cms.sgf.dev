@@ -20,19 +20,27 @@ public class DirectoryHelper(
     IDocumentCacheService documents,
     IDocumentNavigationQueryService navigation)
 {
-    public async Task<List<Tag>> GetSkillsAsync()
+    public async Task<List<Tag>> GetSkillsAsync() => await TryGetSkillsAsync() ?? [];
+
+    internal async Task<List<Tag>?> TryGetSkillsAsync()
     {
         var property = Member.GetModelPropertyType(contentTypes, member => member.SkillsTags);
         var picker = property?.DataType.ConfigurationObject as MultiNodePickerConfiguration;
         if (SkillGroupKey(picker?.TreeSource) is not Guid key)
         {
-            return [];
+            return null;
         }
 
         var group = await documents.GetByKeyAsync(key, preview: false);
-        if (group is not TagGroup || !navigation.TryGetChildrenKeysOfType(key, Tag.ModelTypeAlias, out var children))
+        if (group is not TagGroup)
         {
-            return [];
+            return null;
+        }
+
+        var foundChildren = navigation.TryGetChildrenKeysOfType(key, Tag.ModelTypeAlias, out var children);
+        if (!foundChildren)
+        {
+            return null;
         }
 
         var tags = await documents.GetByKeysAsync(children.ToArray(), preview: false);

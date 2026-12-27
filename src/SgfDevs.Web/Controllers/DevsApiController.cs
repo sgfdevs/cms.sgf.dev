@@ -11,15 +11,10 @@ using SgfDevs.Extensions;
 using SgfDevs.Members;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core;
-using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Persistence.Repositories;
-using Umbraco.Cms.Core.PropertyEditors;
-using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
-using Umbraco.Cms.Core.Strings;
 using Umbraco.Cms.Infrastructure.Scoping;
-using Umbraco.Cms.Web.Common.Filters;
 using Umbraco.Extensions;
 using Member = Umbraco.Cms.Web.Common.PublishedModels.Member;
 using Tag = Umbraco.Cms.Web.Common.PublishedModels.Tag;
@@ -32,12 +27,6 @@ public class DevsApiController : Controller
     private DirectoryHelper _directoryHelper;
     private IMemberService _memberService;
     private IExamineManager _examineManager;
-    private IMemberManager _memberManager;
-    private IMediaService _mediaService;
-    private MediaFileManager _mediaFileManager;
-    private IShortStringHelper _shortStringHelper;
-    private IContentTypeBaseServiceProvider _contentTypeBaseServiceProvider;
-    private MediaUrlGeneratorCollection _mediaUrlGeneratorCollection;
     private readonly MemberConverter _memberConverter;
     private readonly MemberTagDisplayService _memberTagDisplayService;
 
@@ -46,12 +35,6 @@ public class DevsApiController : Controller
         DirectoryHelper directoryHelper,
         IMemberService memberService,
         IExamineManager examineManager,
-        IMemberManager memberManager,
-        IMediaService mediaService,
-        MediaFileManager mediaFileManager,
-        IShortStringHelper shortStringHelper,
-        IContentTypeBaseServiceProvider contentTypeBaseServiceProvider,
-        MediaUrlGeneratorCollection mediaUrlGeneratorCollection,
         MemberConverter memberConverter,
         MemberTagDisplayService memberTagDisplayService
     )
@@ -59,12 +42,6 @@ public class DevsApiController : Controller
         _directoryHelper = directoryHelper;
         _memberService = memberService;
         _examineManager = examineManager;
-        _memberManager = memberManager;
-        _mediaService = mediaService;
-        _mediaFileManager = mediaFileManager;
-        _shortStringHelper = shortStringHelper;
-        _contentTypeBaseServiceProvider = contentTypeBaseServiceProvider;
-        _mediaUrlGeneratorCollection = mediaUrlGeneratorCollection;
         _memberConverter = memberConverter;
         _memberTagDisplayService = memberTagDisplayService;
     }
@@ -190,58 +167,6 @@ public class DevsApiController : Controller
             YouTubeUrl: member.YouTubeUrl,
             AboutText: member.AboutText?.ToHtmlString(),
             Skills: skills);
-    }
-
-    [Route("api/profile/image-process")]
-    [UmbracoMemberAuthorize]
-    public async Task<IActionResult> UploadProfileImage()
-    {
-        var currentMember = await _memberManager.GetCurrentMemberAsync();
-        if (currentMember == null || _memberManager.AsPublishedMember(currentMember) is not { } content)
-        {
-            return Forbid();
-        }
-
-        var username = _memberConverter.FromContent(content).Username;
-        if (string.IsNullOrWhiteSpace(username))
-        {
-            return Forbid();
-        }
-
-        if (Request.Form.Files.Count > 0)
-        {
-            var file = Request.Form.Files[0];
-
-            if (file.Length > 0)
-            {
-                var filesExtension = System.IO.Path.GetExtension(file.FileName);
-                var newFileName = username + filesExtension;
-                var membersMediaFolder = _mediaService.GetRootMedia().FirstOrDefault(x => x.Name.InvariantEquals("Members"));
-                if (membersMediaFolder == null)
-                {
-                    return Problem("The Members media folder is missing.");
-                }
-
-                var media = _mediaService.CreateMedia(username, membersMediaFolder, Constants.Conventions.MediaTypes.Image);
-
-                media.SetValue(
-                    _mediaFileManager,
-                    _mediaUrlGeneratorCollection,
-                    _shortStringHelper,
-                    _contentTypeBaseServiceProvider,
-                    Constants.Conventions.Media.File,
-                    newFileName,
-                    file.OpenReadStream()
-                );
-                _mediaService.Save(media);
-
-                var imageUdi = new GuidUdi("media", media.Key).ToString();
-
-                return Ok(imageUdi);
-            }
-        }
-
-        return BadRequest();
     }
 
     internal static string[] SkillTerms(int[] skills) =>
