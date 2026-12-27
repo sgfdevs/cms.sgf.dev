@@ -2,6 +2,7 @@ using System.Collections;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
+using System.Net.Sockets;
 using System.Reflection;
 using System.Text.Json;
 using Amazon.Runtime;
@@ -197,7 +198,10 @@ public sealed class CmsFixture : WebApplicationFactory<SiteFeaturesOptions>, IAs
 
                 return;
             }
-            catch (Exception ex) when (ex is HttpRequestException or HttpIOException or NoSuchBucketException)
+            catch (Exception ex) when (ex is HttpRequestException
+                or HttpIOException
+                or NoSuchBucketException
+                or IOException { InnerException: SocketException { SocketErrorCode: SocketError.ConnectionReset } })
             {
                 await Task.Delay(300, token);
             }
