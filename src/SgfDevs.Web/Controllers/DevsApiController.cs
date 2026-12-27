@@ -9,7 +9,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using SgfDevs.Extensions;
 using SgfDevs.Members;
-using SgfDevs.Newsletter;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.IO;
@@ -39,7 +38,6 @@ public class DevsApiController : Controller
     private IShortStringHelper _shortStringHelper;
     private IContentTypeBaseServiceProvider _contentTypeBaseServiceProvider;
     private MediaUrlGeneratorCollection _mediaUrlGeneratorCollection;
-    private NewsletterHelper _newsletterHelper;
     private readonly MemberConverter _memberConverter;
     private readonly MemberTagDisplayService _memberTagDisplayService;
 
@@ -54,7 +52,6 @@ public class DevsApiController : Controller
         IShortStringHelper shortStringHelper,
         IContentTypeBaseServiceProvider contentTypeBaseServiceProvider,
         MediaUrlGeneratorCollection mediaUrlGeneratorCollection,
-        NewsletterHelper newsletterHelper,
         MemberConverter memberConverter,
         MemberTagDisplayService memberTagDisplayService
     )
@@ -68,7 +65,6 @@ public class DevsApiController : Controller
         _shortStringHelper = shortStringHelper;
         _contentTypeBaseServiceProvider = contentTypeBaseServiceProvider;
         _mediaUrlGeneratorCollection = mediaUrlGeneratorCollection;
-        _newsletterHelper = newsletterHelper;
         _memberConverter = memberConverter;
         _memberTagDisplayService = memberTagDisplayService;
     }
@@ -246,18 +242,6 @@ public class DevsApiController : Controller
         }
 
         return BadRequest();
-    }
-
-    [HttpPost]
-    [Route("api/newsletter/signup")]
-    public async Task<IActionResult> NewsletterSignUp([FromForm] string email, [FromForm(Name = "name")] string? honeypot)
-    {
-        if (string.IsNullOrEmpty(honeypot))
-        {
-            await _newsletterHelper.Subscribe(email);
-        }
-
-        return Ok();
     }
 
     internal static string[] SkillTerms(int[] skills) =>

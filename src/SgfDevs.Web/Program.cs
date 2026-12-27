@@ -9,7 +9,6 @@ using Microsoft.Extensions.Options;
 using SgfDevs;
 using SgfDevs.Configuration;
 using SgfDevs.HealthChecks;
-using SgfDevs.Newsletter;
 using Umbraco.Cms.Core;
 using Umbraco.Extensions;
 
@@ -27,7 +26,6 @@ else
 builder.Services.AddHealthChecks()
     .AddCheck<ReadinessHealthCheck>("ready", tags: ["ready"]);
 builder.Services.Configure<SiteFeaturesOptions>(builder.Configuration.GetSection("SGFDevs:Site"));
-builder.Services.AddScoped<NewsletterHelper>();
 
 var app = await SgfApplication.CreateAsync(builder);
 
