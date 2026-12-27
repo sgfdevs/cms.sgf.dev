@@ -4,6 +4,7 @@ using System.Threading.Tasks;
 using System.Web;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using SgfDevs.Extensions;
 using SGFDevs.ViewModels;
 using Skybrud.Umbraco.Redirects.Exceptions;
 using Skybrud.Umbraco.Redirects.Models;
@@ -12,7 +13,6 @@ using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
 using Umbraco.Cms.Core.Web;
-using Home = Umbraco.Cms.Web.Common.PublishedModels.Home;
 
 namespace SGFDevs.Controllers;
 
@@ -52,14 +52,7 @@ public sealed class RedirectsController(
             return NoContent();
         }
 
-        var foundRoots = navigation.TryGetRootKeysOfType(Home.ModelTypeAlias, out var roots);
-        if (!foundRoots)
-        {
-            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
-        }
-
-        var published = await documents.GetByKeysAsync(roots.ToArray(), preview: false);
-        var home = published.OfType<Home>().FirstOrDefault();
+        var home = await documents.GetPublishedHomeAsync(navigation);
         if (home == null)
         {
             return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);

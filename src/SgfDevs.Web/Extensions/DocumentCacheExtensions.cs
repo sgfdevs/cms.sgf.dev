@@ -10,8 +10,8 @@ namespace SgfDevs.Extensions;
 
 internal static class DocumentCacheExtensions
 {
-    public static async Task<IEnumerable<IPublishedContent>?> GetHomeDescendantsAsync(
-        this IDocumentCacheService documents, IDocumentNavigationQueryService navigation, string contentTypeAlias)
+    public static async Task<Home?> GetPublishedHomeAsync(
+        this IDocumentCacheService documents, IDocumentNavigationQueryService navigation)
     {
         var foundRoots = navigation.TryGetRootKeysOfType(Home.ModelTypeAlias, out var roots);
         if (!foundRoots)
@@ -20,7 +20,13 @@ internal static class DocumentCacheExtensions
         }
 
         var published = await documents.GetByKeysAsync(roots.ToArray(), preview: false);
-        var home = published.OfType<Home>().FirstOrDefault();
+        return published.OfType<Home>().FirstOrDefault();
+    }
+
+    public static async Task<IEnumerable<IPublishedContent>?> GetHomeDescendantsAsync(
+        this IDocumentCacheService documents, IDocumentNavigationQueryService navigation, string contentTypeAlias)
+    {
+        var home = await documents.GetPublishedHomeAsync(navigation);
         if (home == null)
         {
             return null;
