@@ -1,4 +1,8 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Primitives;
 using SgfDevs.Configuration;
 using Xunit;
@@ -15,7 +19,21 @@ public class EventPresentationsSelectorTests
         new(new Dictionary<string, StringValues> { ["fetch"] = fetch, ["filter"] = Filter });
 
     [Fact]
-    public void Selector_RequiresAnApprovedBatchMatchingTheFetch()
+    public async Task Filter_RejectsBlankFirstFetchBeforeRunningTheAction()
+    {
+        var http = new DefaultHttpContext();
+        http.Request.QueryString = new QueryString($"?fetch=&fetch={Fetch}&filter={Filter}");
+        var action = new ActionContext(http, new RouteData(), new ActionDescriptor());
+        var context = new ActionExecutingContext(action, [], new Dictionary<string, object?>(), new object());
+        var filter = new EventPresentationsFilter(preview: null!, cache: null!, publicAccess: null!, navigation: null!);
+
+        await filter.OnActionExecutionAsync(context, () => throw new InvalidOperationException("Action should not run"));
+
+        Assert.IsType<BadRequestResult>(context.Result);
+    }
+
+    [Fact]
+    public void Selector_RequiresABatchFeatureMatchingTheFetch()
     {
         var context = new DefaultHttpContext();
         var selector = new EventPresentationsSelector(new HttpContextAccessor { HttpContext = context });
