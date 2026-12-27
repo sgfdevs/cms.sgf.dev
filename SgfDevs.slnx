@@ -12,6 +12,9 @@
     <Project Path="src/SgfDevs.Web/SgfDevs.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/SgfDevs.IntegrationTests/SgfDevs.IntegrationTests.csproj">
+      <Build Solution="Release|*" Project="false" />
+    </Project>
     <Project Path="tests/SgfDevs.Tests/SgfDevs.Tests.csproj" />
   </Folder>
 </Solution>
