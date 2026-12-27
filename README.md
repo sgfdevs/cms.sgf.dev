@@ -54,13 +54,7 @@ Use multiline braces for `if`, `else` and loops, including early returns. Auto-p
 
 ```sh
 dotnet build SgfDevs.slnx
-dotnet test tests/SgfDevs.Tests --no-build
-```
-
-The integration tests require Docker but not Docker Compose. Each run seeds an isolated CMS with fresh fictional data.
-
-```sh
-dotnet test tests/SgfDevs.IntegrationTests
+dotnet test --no-build
 ```
 
 ## Resetting your local CMS
