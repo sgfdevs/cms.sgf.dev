@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SgfDevs.Members;
 using SgfDevs.Models;
-using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
@@ -21,8 +20,8 @@ namespace SgfDevs.Controllers;
 public sealed class RegistrationController(
     IMemberManager manager,
     SignInManager<MemberIdentityUser> signInManager,
-    IUmbracoMapper mapper,
     IMemberService members,
+    IUmbracoMapper mapper,
     ICoreScopeProvider scopes) : ControllerBase
 {
     private const string RegistrationRole = "SGF Devs";
@@ -35,9 +34,6 @@ public sealed class RegistrationController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> Register([FromBody] RegisterModel model)
     {
-        using var scope = scopes.CreateCoreScope();
-        scope.EagerWriteLock(Constants.Locks.MemberTree);
-
         if (await manager.FindByEmailAsync(model.Email) != null)
         {
             return RegistrationError(DuplicateEmail);
@@ -48,58 +44,58 @@ public sealed class RegistrationController(
             return RegistrationError(DuplicateUsername);
         }
 
-        var identity = MemberIdentityUser.CreateNew(
-            username: model.Username,
-            email: model.Email,
-            memberTypeAlias: "Member",
-            isApproved: true,
-            name: $"{model.FirstName} {model.LastName}");
-        identity.AddRole(RegistrationRole);
-
-        var created = await manager.CreateAsync(identity, model.Password);
-        if (!created.Succeeded)
-        {
-            return RegistrationError(CreationError(created));
-        }
-
-        var member = members.GetById(identity.Key);
-        if (member is not { IsApproved: true })
-        {
-            return RegistrationError(RegistrationFailed);
-        }
-
+        var member = members.CreateMember(model.Username, model.Email, $"{model.FirstName} {model.LastName}", "Member");
+        member.IsApproved = true;
         member.SetValue("firstName", model.FirstName);
         member.SetValue("lastName", model.LastName);
         member.SetValue("username", model.Username);
 
-        var saved = members.Save(member);
-        if (!saved.Success || !member.IsApproved)
+        MemberIdentityUser? registered;
+        // Umbraco's repository cache can retain a rolled-back username and reject an immediate retry.
+        using (var scope = scopes.CreateCoreScope(repositoryCacheMode: RepositoryCacheMode.None))
         {
-            return RegistrationError(RegistrationFailed);
+            var saved = members.Save(member);
+            if (!saved.Success)
+            {
+                return RegistrationError(RegistrationFailed);
+            }
+
+            var identity = mapper.Map<MemberIdentityUser>(member);
+            if (identity == null)
+            {
+                return RegistrationError(RegistrationFailed);
+            }
+
+            var password = await manager.AddPasswordAsync(identity, model.Password);
+            if (!password.Succeeded)
+            {
+                return RegistrationError(CreationError(password));
+            }
+
+            members.AssignRole(member.Id, RegistrationRole);
+            var roles = members.GetAllRoles(member.Id);
+            if (!roles.Contains(RegistrationRole, StringComparer.OrdinalIgnoreCase))
+            {
+                return RegistrationError(RegistrationFailed);
+            }
+
+            // Umbraco can report success even when a saving notification cancels the password update.
+            registered = await MemberAccess.GetFreshIdentityAsync(members, mapper, identity);
+            if (!MemberAccess.MatchesStoredMember(identity, registered) || !MemberAccess.CanUseSession(registered))
+            {
+                return RegistrationError(RegistrationFailed);
+            }
+
+            var completed = scope.Complete();
+            if (!completed)
+            {
+                return RegistrationError(RegistrationFailed);
+            }
         }
 
-        // Umbraco can cancel group creation without failing CreateAsync.
-        if (!members.GetAllRoles(member.Id).Contains(RegistrationRole, StringComparer.OrdinalIgnoreCase))
-        {
-            return RegistrationError(RegistrationFailed);
-        }
-
-        var registered = await MemberAccess.GetApprovedIdentityAsync(members, mapper, identity);
-        if (!MemberAccess.CanUseSession(registered))
-        {
-            return RegistrationError(RegistrationFailed);
-        }
-
-        MemberSignInCookies.Enlist(scopes.Context, Response);
-        var result = await signInManager.PasswordSignInAsync(
+        var signIn = await signInManager.PasswordSignInAsync(
             registered, model.Password, isPersistent: true, lockoutOnFailure: false);
-        if (!result.Succeeded)
-        {
-            return RegistrationError(RegistrationFailed);
-        }
-
-        var completed = scope.Complete();
-        if (!completed)
+        if (!signIn.Succeeded)
         {
             return RegistrationError(RegistrationFailed);
         }

@@ -10,16 +10,15 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SgfDevs.Configuration;
+using SgfDevs.Members;
 using SgfDevs.Models;
-using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Mail;
-using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models.Email;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Routing;
-using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
@@ -71,14 +70,12 @@ public class PasswordRecoveryController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordModel model,
         [FromServices] IOptions<MemberPasswordConfigurationSettings> passwordSettings,
-        [FromServices] ICoreScopeProvider scopes,
-        [FromServices] IMemberService memberService)
+        [FromServices] IMemberService memberService,
+        [FromServices] IUmbracoMapper mapper)
     {
-        using var scope = scopes.CreateCoreScope(repositoryCacheMode: RepositoryCacheMode.None);
-        scope.EagerWriteLock(Constants.Locks.MemberTree);
-
-        var member = await members.FindByIdAsync(model.MemberId);
-        if (member is not { IsApproved: true, IsExternalOnly: false })
+        var identity = await members.FindByIdAsync(model.MemberId);
+        var member = await MemberAccess.GetFreshIdentityAsync(memberService, mapper, identity);
+        if (member == null)
         {
             return ResetFailure(InvalidLink);
         }
@@ -89,35 +86,14 @@ public class PasswordRecoveryController(
             return ResetFailure(ResetError(result, passwordSettings.Value.RequiredLength));
         }
 
-        var saved = await memberService.GetByKeysAsync([member.Key]);
-        if (!MatchesStoredMember(member, saved.SingleOrDefault()))
-        {
-            return ResetFailure(InvalidLink);
-        }
-
-        var completed = scope.Complete();
-        if (!completed)
+        // Umbraco's member store reports success even when a saving notification cancels the update.
+        var saved = await MemberAccess.GetFreshIdentityAsync(memberService, mapper, member);
+        if (!MemberAccess.MatchesStoredMember(member, saved))
         {
             return ResetFailure(InvalidLink);
         }
 
         return NoContent();
-    }
-
-    internal static bool MatchesStoredMember(MemberIdentityUser member, IMember? stored)
-    {
-        if (stored is not { IsApproved: true } || stored.SecurityStamp != member.SecurityStamp)
-        {
-            return false;
-        }
-
-        // Umbraco derives the token stamp from the password hash when no stamp is stored.
-        if (string.IsNullOrWhiteSpace(stored.SecurityStamp))
-        {
-            return !string.IsNullOrWhiteSpace(member.PasswordHash) && stored.RawPasswordValue == member.PasswordHash;
-        }
-
-        return true;
     }
 
     private ActionResult ResetFailure(string message)

@@ -1,12 +1,9 @@
 using System.ComponentModel.DataAnnotations;
-using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Identity;
 using SgfDevs.Controllers;
+using SgfDevs.Members;
 using SgfDevs.Models;
-using Umbraco.Cms.Core.Configuration.Models;
-using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Security;
-using Umbraco.Cms.Core.Strings;
 using Xunit;
 
 namespace SgfDevs.Tests;
@@ -77,34 +74,36 @@ public class PasswordRecoveryTests
     }
 
     [Theory]
-    [InlineData(true, "first", "first", true)]
-    [InlineData(false, "first", "first", false)]
-    [InlineData(true, "first", "second", false)]
-    [InlineData(true, null, "first", false)]
-    public void ResetRequiresCurrentApprovalAndMatchingStamp(bool approved, string? identityStamp, string storedStamp, bool expected)
+    [InlineData(true, "new", "new", "new hash", "new hash", true)]
+    [InlineData(false, "new", "new", "new hash", "new hash", false)]
+    [InlineData(true, "new", "old", "new hash", "new hash", false)]
+    [InlineData(true, "new", "new", "new hash", "old hash", false)]
+    [InlineData(true, null, "old", "new hash", "new hash", false)]
+    [InlineData(true, null, null, "new hash", "new hash", true)]
+    [InlineData(true, null, null, "new hash", "old hash", false)]
+    [InlineData(true, null, null, null, null, false)]
+    public void ResetRequiresApprovalAndTheSavedPasswordAndStamp(
+        bool approved, string? newStamp, string? savedStamp, string? newHash, string? savedHash, bool expected)
     {
-        var identity = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", true, "Ada");
-        identity.SecurityStamp = identityStamp;
-        var strings = new DefaultShortStringHelper(Options.Create(new RequestHandlerSettings()));
-        var stored = new Member(new MemberType(strings, -1)) { IsApproved = approved, SecurityStamp = storedStamp };
+        var reset = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", true, "Ada");
+        reset.SecurityStamp = newStamp;
+        reset.PasswordHash = newHash;
 
-        Assert.Equal(expected, PasswordRecoveryController.MatchesStoredMember(identity, stored));
+        var saved = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", approved, "Ada");
+        saved.SecurityStamp = savedStamp;
+        saved.PasswordHash = savedHash;
+
+        Assert.Equal(expected, MemberAccess.MatchesStoredMember(reset, saved));
     }
 
-    [Theory]
-    [InlineData("first", "first", true)]
-    [InlineData("first", "second", false)]
-    [InlineData(null, null, false)]
-    public void ResetRequiresMatchingPasswordHashesWithoutAStamp(string? identityHash, string? storedHash, bool expected)
+    [Fact]
+    public void ResetFailsWhenTheMemberIsMissingOnReload()
     {
-        var identity = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", true, "Ada");
-        identity.SecurityStamp = null;
-        identity.PasswordHash = identityHash;
+        var reset = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", true, "Ada");
+        reset.PasswordHash = "new hash";
+        reset.SecurityStamp = "new stamp";
 
-        var strings = new DefaultShortStringHelper(Options.Create(new RequestHandlerSettings()));
-        var stored = new Member(new MemberType(strings, -1)) { IsApproved = true, SecurityStamp = null, RawPasswordValue = storedHash };
-
-        Assert.Equal(expected, PasswordRecoveryController.MatchesStoredMember(identity, stored));
+        Assert.False(MemberAccess.MatchesStoredMember(reset, stored: null));
     }
 
     [Theory]

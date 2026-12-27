@@ -1,9 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.Json;
-using Microsoft.AspNetCore.Http;
 using SgfDevs.Members;
 using SGFDevs.ViewModels;
-using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Xunit;
 
@@ -45,39 +43,6 @@ public class AccountSessionTests
             : null;
 
         Assert.Equal(expected, MemberAccess.CanUseSession(identity));
-    }
-
-    [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void SignInCookiesRequireACommittedMemberScope(bool completed)
-    {
-        var context = new ScopeContext();
-        var response = new DefaultHttpContext().Response;
-        response.Cookies.Append("existing", "keep");
-        var existing = Assert.Single(response.Headers.SetCookie);
-
-        MemberSignInCookies.Enlist(context, response);
-        response.Cookies.Append("member", "session");
-        response.Cookies.Append("member-chunk", "more");
-        var signedIn = response.Headers.SetCookie.ToArray();
-        context.ScopeExit(completed);
-
-        var expected = completed ? signedIn : [existing];
-        Assert.Equal(expected, response.Headers.SetCookie.ToArray());
-    }
-
-    [Fact]
-    public void RolledBackSignInLeavesNoCookieOnAnEmptyResponse()
-    {
-        var context = new ScopeContext();
-        var response = new DefaultHttpContext().Response;
-
-        MemberSignInCookies.Enlist(context, response);
-        response.Cookies.Append("member", "session");
-        context.ScopeExit(completed: false);
-
-        Assert.Equal(0, response.Headers.SetCookie.Count);
     }
 
     [Fact]

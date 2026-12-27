@@ -7,10 +7,8 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using SgfDevs.Members;
 using SGFDevs.ViewModels;
-using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models;
-using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 
@@ -25,8 +23,7 @@ public class AccountSessionController(
     IMemberService memberService,
     IUmbracoMapper mapper,
     SignInManager<MemberIdentityUser> signIn,
-    IAntiforgery antiforgery,
-    ICoreScopeProvider scopes) : ControllerBase
+    IAntiforgery antiforgery) : ControllerBase
 {
     [HttpGet("session")]
     public async Task<MemberSession> Session()
@@ -48,27 +45,18 @@ public class AccountSessionController(
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<IActionResult> Login([FromBody] MemberLoginRequest request)
     {
-        using var scope = scopes.CreateCoreScope(repositoryCacheMode: RepositoryCacheMode.None);
-        scope.EagerWriteLock(Constants.Locks.MemberTree);
-
         var username = request.Username.Trim();
-        var member = await members.FindByNameAsync(username);
-        if (member is not { IsApproved: true, IsExternalOnly: false } ||
+        var identity = await members.FindByNameAsync(username);
+        var member = await MemberAccess.GetFreshIdentityAsync(memberService, mapper, identity);
+        if (!MemberAccess.CanUseSession(member) ||
             !string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
         {
             return LoginError();
         }
 
-        MemberSignInCookies.Enlist(scopes.Context, Response);
         var result = await signIn.PasswordSignInAsync(
             member, request.Password, isPersistent: true, lockoutOnFailure: false);
         if (!result.Succeeded)
-        {
-            return LoginError();
-        }
-
-        var completed = scope.Complete();
-        if (!completed)
         {
             return LoginError();
         }
@@ -87,10 +75,6 @@ public class AccountSessionController(
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> Logout()
     {
-        // Umbraco reloads the identity by ID to rotate its security stamp during sign-out.
-        using var scope = scopes.CreateCoreScope(repositoryCacheMode: RepositoryCacheMode.None);
-        scope.EagerWriteLock(Constants.Locks.MemberTree);
-
         var member = await GetSessionMemberOrClearCookieAsync();
         if (member == null)
         {
@@ -98,11 +82,6 @@ public class AccountSessionController(
         }
 
         await signIn.SignOutAsync();
-        var completed = scope.Complete();
-        if (!completed)
-        {
-            return Unauthorized();
-        }
 
         return NoContent();
     }
@@ -115,7 +94,7 @@ public class AccountSessionController(
         }
 
         var identity = await members.GetCurrentMemberAsync();
-        var member = await MemberAccess.GetSessionMemberAsync(memberService, mapper, identity);
+        var member = await MemberAccess.GetSessionMemberAsync(memberService, mapper, identity?.Key);
         if (member == null)
         {
             // Umbraco's full sign-out also writes the security stamp using the cached identity.
