@@ -10,6 +10,8 @@ using SgfDevs.Events.Sync.Sessionize;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Cms.Core.Web;
+using Umbraco.Cms.Web.Common.PublishedModels;
 using Umbraco.Extensions;
 
 namespace SgfDevs.Events.Sync;
@@ -18,7 +20,6 @@ public class SessionizeEventSyncService
 {
     private const string EventAlias = "event";
     private const string EventsAlias = "events";
-    private const string GroupAlias = "group";
     private const string PresentationAlias = "presentation";
     private const string DatePropertyAlias = "date";
     private const string DescriptionPropertyAlias = "description";
@@ -37,6 +38,7 @@ public class SessionizeEventSyncService
     private readonly ImportedPresenterBlockBuilder _presenterBlockBuilder;
     private readonly SessionizeSpeakerMediaService _speakerMediaService;
     private readonly IContentService _contentService;
+    private readonly IUmbracoContextFactory _umbracoContextFactory;
     private readonly IOptions<EventSyncOptions> _options;
     private readonly ILogger<SessionizeEventSyncService> _logger;
 
@@ -50,6 +52,7 @@ public class SessionizeEventSyncService
         ImportedPresenterBlockBuilder presenterBlockBuilder,
         SessionizeSpeakerMediaService speakerMediaService,
         IContentService contentService,
+        IUmbracoContextFactory umbracoContextFactory,
         IOptions<EventSyncOptions> options,
         ILogger<SessionizeEventSyncService> logger)
     {
@@ -62,6 +65,7 @@ public class SessionizeEventSyncService
         _presenterBlockBuilder = presenterBlockBuilder;
         _speakerMediaService = speakerMediaService;
         _contentService = contentService;
+        _umbracoContextFactory = umbracoContextFactory;
         _options = options;
         _logger = logger;
     }
@@ -82,8 +86,8 @@ public class SessionizeEventSyncService
             return;
         }
 
-        var meetupEvents = await _meetupApiClient.GetEventsAsync(cancellationToken);
         var references = GetContentReferences();
+        var meetupEvents = await _meetupApiClient.GetEventsAsync(cancellationToken);
         var speakerImageUdis = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         var existingEvents = GetChildren(references.EventsContainerId)
             .Where(content => string.Equals(content.ContentType.Alias, EventAlias, StringComparison.Ordinal))
@@ -115,17 +119,17 @@ public class SessionizeEventSyncService
                 }
 
                 var presentationContent = GetOrCreatePresentation(existingPresentations, eventContent.Id, presentationPlan);
-                SavePresentationContent(presentationContent, references.SpringfieldDevsGroupKey, presentationPlan, presentersWithImages, meetupMatch?.EventUrl);
+                SavePresentationContent(presentationContent, references.HostGroupKey, presentationPlan, presentersWithImages, meetupMatch?.EventUrl);
                 SaveAndPublishContent(presentationContent, "presentation");
             }
         }
     }
 
-    private (int EventsContainerId, Guid SpringfieldDevsGroupKey) GetContentReferences()
+    private (int EventsContainerId, Guid HostGroupKey) GetContentReferences()
     {
-        var home = _contentService.GetRootContent()
-            .FirstOrDefault(content => string.Equals(content.ContentType.Alias, "home", StringComparison.Ordinal))
-            ?? throw new InvalidOperationException("Could not locate the Home node.");
+        var roots = _contentService.GetRootContent().ToList();
+        var home = roots.FirstOrDefault(content => content.ContentType.Alias == Home.ModelTypeAlias && content.Published)
+            ?? throw new InvalidOperationException("Could not locate a published Home node.");
 
         var homeChildren = GetChildren(home.Id);
         var eventsContainer = homeChildren
@@ -133,14 +137,23 @@ public class SessionizeEventSyncService
             ?? throw new InvalidOperationException("Could not locate the Events container under Home.");
 
         var groupsContainer = homeChildren
-            .FirstOrDefault(content => string.Equals(content.ContentType.Alias, "groups", StringComparison.Ordinal))
-            ?? throw new InvalidOperationException("Could not locate the Groups container under Home.");
+            .FirstOrDefault(content => content.ContentType.Alias == Groups.ModelTypeAlias && content.Published)
+            ?? throw new InvalidOperationException("Could not locate a published Groups container under Home.");
 
-        var springfieldDevsGroup = GetChildren(groupsContainer.Id)
-            .FirstOrDefault(group => string.Equals(group.ContentType.Alias, GroupAlias, StringComparison.Ordinal) && group.Name.InvariantEquals("Springfield Devs"))
-            ?? throw new InvalidOperationException("Could not locate the Springfield Devs group node.");
+        var settingsRoot = roots.FirstOrDefault(content => content.ContentType.Alias == SiteSettings.ModelTypeAlias);
+        using var context = _umbracoContextFactory.EnsureUmbracoContext();
+        var published = context.UmbracoContext.Content;
+        if (settingsRoot == null || published.GetById(preview: false, settingsRoot.Key) is not SiteSettings settings)
+        {
+            throw new InvalidOperationException("Could not locate published Site Settings.");
+        }
 
-        return (eventsContainer.Id, springfieldDevsGroup.Key);
+        if (settings.HostGroup is not Group hostGroup || hostGroup.Parent<Groups>()?.Key != groupsContainer.Key)
+        {
+            throw new InvalidOperationException("In Site Settings, choose a published Group under Home / Groups as the Host group.");
+        }
+
+        return (eventsContainer.Id, hostGroup.Key);
     }
 
     private IContent GetOrCreateEvent(List<IContent> existingEvents, int eventsContainerId, ImportedEventPlan eventPlan)
@@ -185,14 +198,14 @@ public class SessionizeEventSyncService
 
     private void SavePresentationContent(
         IContent presentationContent,
-        Guid springfieldDevsGroupKey,
+        Guid hostGroupKey,
         ImportedPresentationPlan presentationPlan,
         IReadOnlyList<ImportedPresenter> presenters,
         string? meetupUrl)
     {
         presentationContent.Name = presentationPlan.Title;
         presentationContent.SetValue(SessionizeIdPropertyAlias, presentationPlan.SessionizeId);
-        presentationContent.SetValue(GroupPropertyAlias, new GuidUdi(Constants.UdiEntityType.Document, springfieldDevsGroupKey).ToString());
+        presentationContent.SetValue(GroupPropertyAlias, new GuidUdi(Constants.UdiEntityType.Document, hostGroupKey).ToString());
 
         if (string.IsNullOrWhiteSpace(presentationPlan.Description) == false)
         {
