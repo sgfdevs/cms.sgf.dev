@@ -19,7 +19,7 @@ public class PasswordRecoveryTests
     [InlineData("http://[::1]:5173")]
     public void AcceptsHttpsAndLocalDevelopmentOrigins(string origin)
     {
-        Assert.Equal(new Uri(origin), PasswordRecoveryController.PublicOrigin(origin));
+        Assert.Equal(new Uri(origin), PasswordResetPageResolver.PublicOrigin(origin));
     }
 
     [Theory]
@@ -38,7 +38,7 @@ public class PasswordRecoveryTests
     [InlineData("https://public.example.test/#anchor")]
     public void RejectsMissingInsecureOrNonOriginConfiguration(string? origin)
     {
-        Assert.Null(PasswordRecoveryController.PublicOrigin(origin));
+        Assert.Null(PasswordResetPageResolver.PublicOrigin(origin));
     }
 
     [Theory]
@@ -55,14 +55,14 @@ public class PasswordRecoveryTests
     public void RejectsMissingNonlocalOrAmbiguousResetPaths(string? path)
     {
         var origin = new Uri("https://public.example.test");
-        Assert.Null(PasswordRecoveryController.ResetPageUrl(origin, path));
+        Assert.Null(PasswordResetPageResolver.ResetPageUrl(origin, path));
     }
 
     [Fact]
     public void EmailUsesPublishedPathWithEncodedNameQueryAndToken()
     {
         var origin = new Uri("https://public.example.test:8443");
-        var page = PasswordRecoveryController.ResetPageUrl(origin, "/account/new-password/?a=1&b=a%2Bb#form");
+        var page = PasswordResetPageResolver.ResetPageUrl(origin, "/account/new-password/?a=1&b=a%2Bb#form");
         Assert.NotNull(page);
 
         var member = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", true, "<Ada> & Co");

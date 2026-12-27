@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Net.Mail;
-using System.Text.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.DataProtection;
@@ -14,16 +13,12 @@ using Microsoft.AspNetCore.Mvc.Filters;
 using SgfDevs.Extensions;
 using SgfDevs.Members;
 using SGFDevs.ViewModels;
-using Umbraco.Cms.Core;
-using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models;
-using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
-using Umbraco.Cms.Core.Strings;
 using Umbraco.Extensions;
 using Group = Umbraco.Cms.Web.Common.PublishedModels.Group;
 
@@ -42,7 +37,6 @@ public sealed class AccountProfileController(
     MemberSkills memberSkills,
     IDocumentCacheService documents,
     IDocumentNavigationQueryService navigation,
-    IMediaService media,
     IDataProtectionProvider protection) : ControllerBase
 {
     private async Task<IMember?> RefreshMemberAsync()
@@ -105,7 +99,8 @@ public sealed class AccountProfileController(
     [HttpPost("profile")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
-    public async Task<IActionResult> UpdateProfile([FromBody] ProfileUpdateRequest profile)
+    public async Task<IActionResult> UpdateProfile([FromBody] ProfileUpdateRequest profile,
+        [FromServices] ProfileImageStore images)
     {
         var email = profile.Email.Trim();
         var validAddress = MailAddress.TryCreate(email, out var address);
@@ -162,7 +157,7 @@ public sealed class AccountProfileController(
         if (!string.IsNullOrEmpty(profile.ImageToken))
         {
             imageKey = ProfileImageUpload.ReadToken(protection, member.Key, profile.ImageToken);
-            if (imageKey == null || !IsMemberImage(imageKey.Value))
+            if (imageKey == null || !images.IsMemberImage(imageKey.Value))
             {
                 ModelState.AddModelError(nameof(profile.ImageToken), "Upload your profile image again.");
                 return ValidationProblem(ModelState);
@@ -191,7 +186,7 @@ public sealed class AccountProfileController(
         member.SetValue("groups", updatedGroups);
         if (imageKey.HasValue)
         {
-            member.SetValue("profileImage", ImagePicker(imageKey.Value));
+            member.SetValue("profileImage", ProfileImageStore.ImagePicker(imageKey.Value));
         }
 
         var saved = members.Save(member);
@@ -235,10 +230,7 @@ public sealed class AccountProfileController(
     [ProducesResponseType(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest, "application/problem+json")]
     public async Task<ActionResult<ProfileImageResult>> UploadImage(IFormFile image,
-        [FromServices] MediaFileManager files,
-        [FromServices] MediaUrlGeneratorCollection mediaUrls,
-        [FromServices] IShortStringHelper strings,
-        [FromServices] IContentTypeBaseServiceProvider contentTypes)
+        [FromServices] ProfileImageStore images)
     {
         using var output = new MemoryStream();
         var extension = ProfileImageUpload.Encode(image, output);
@@ -254,43 +246,21 @@ public sealed class AccountProfileController(
             return Unauthorized();
         }
 
-        var folder = MemberMediaFolder();
+        var folder = images.MemberMediaFolder();
         if (folder == null)
         {
             return Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
         }
 
-        var name = Guid.NewGuid().ToString("N");
-        var item = media.CreateMedia(name, folder, Constants.Conventions.MediaTypes.Image);
-
-        output.Position = 0;
-        item.SetValue(files, mediaUrls, strings, contentTypes, Constants.Conventions.Media.File, name + extension, output);
-
-        var saved = media.Save(item);
-        if (!saved.Success)
+        var imageKey = images.Save(folder, output, extension);
+        if (imageKey == null)
         {
             ModelState.AddModelError(nameof(image), "Unable to save your profile image.");
             return ValidationProblem(ModelState);
         }
 
-        var token = ProfileImageUpload.CreateToken(protection, member.Key, item.Key);
+        var token = ProfileImageUpload.CreateToken(protection, member.Key, imageKey.Value);
         return new ProfileImageResult(token);
-    }
-
-    private IMedia? MemberMediaFolder()
-    {
-        return media.GetRootMedia().FirstOrDefault(item =>
-            item.Name.InvariantEquals("Members") &&
-            !item.Trashed &&
-            item.ContentType.Alias == Constants.Conventions.MediaTypes.Folder);
-    }
-
-    private bool IsMemberImage(Guid key)
-    {
-        var folder = MemberMediaFolder();
-        var image = media.GetById(key);
-        return folder != null && image is { Trashed: false, ContentType.Alias: Constants.Conventions.MediaTypes.Image }
-            && image.ParentId == folder.Id;
     }
 
     private async Task<ProfileOption[]?> SkillOptionsAsync()
@@ -304,11 +274,6 @@ public sealed class AccountProfileController(
         var groups = await documents.GetHomeDescendantsAsync(navigation, Group.ModelTypeAlias);
         return groups?.OfType<Group>().Select(group => new ProfileOption(group.Key, group.Name)).ToArray();
     }
-
-    internal static string ImagePicker(Guid mediaKey) => JsonSerializer.Serialize(new[]
-    {
-        new { key = Guid.NewGuid(), mediaKey, crops = Array.Empty<object>() }
-    });
 }
 
 internal sealed class ProfileMemberFilter(IMemberManager manager, IMemberService members, IUmbracoMapper mapper)
