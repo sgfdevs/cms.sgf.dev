@@ -61,7 +61,5 @@ public class DirectoryHelper(
     public IEnumerable<IMember> GetDirectoryMembers() =>
         memberService.GetAll(0, 500, out _)
             .Where(member => member.IsApproved
-                && !string.IsNullOrWhiteSpace(member.GetValue<string>("username"))
-                && !string.IsNullOrEmpty(member.GetValue<string>("City"))
-                && !string.IsNullOrEmpty(member.GetValue<string>("State")));
+                && !string.IsNullOrWhiteSpace(member.GetValue<string>("username")));
 }
