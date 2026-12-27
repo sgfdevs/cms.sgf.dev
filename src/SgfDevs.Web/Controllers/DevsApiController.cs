@@ -189,7 +189,8 @@ public class DevsApiController : Controller
         members.Select(member => new DirectoryResult
         {
             Name = member.Name,
-            Location = $"{member.City}, {member.State}",
+            Location = string.Join(", ", new[] { member.City, member.State }
+                .Where(part => !string.IsNullOrWhiteSpace(part))),
             Image = member.ProfileImage?.GetImageUrl(width) ?? "/images/pipey.jpg",
             Username = member.Username!,
             Tags = _memberTagDisplayService.GetDisplayMemberTags(member)
