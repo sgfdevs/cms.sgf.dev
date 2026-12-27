@@ -58,7 +58,7 @@ jobs:
         run: dotnet build SgfDevs.slnx --no-restore --verbosity minimal
 
       - name: Test
-        run: dotnet test SgfDevs.slnx --no-build --verbosity minimal
+        run: dotnet test SgfDevs.slnx --no-build --verbosity minimal -- RunConfiguration.TreatNoTestsAsError=true
 
   actionlint:
     needs: changes
