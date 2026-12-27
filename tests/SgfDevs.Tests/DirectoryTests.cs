@@ -12,7 +12,7 @@ public class DirectoryTests
     public void SkillsUseTheConfiguredContentRoot()
     {
         var key = Guid.NewGuid();
-        Assert.Equal(key, DirectoryHelper.SkillGroupKey(new() { ObjectType = "content", StartNodeId = key }));
+        Assert.Equal(key, MemberSkills.SkillGroupKey(new() { ObjectType = "content", StartNodeId = key }));
     }
 
     [Theory]
@@ -20,20 +20,20 @@ public class DirectoryTests
     [InlineData("member")]
     public void SkillsRejectNonContentRoots(string objectType)
     {
-        Assert.Null(DirectoryHelper.SkillGroupKey(new() { ObjectType = objectType, StartNodeId = Guid.NewGuid() }));
+        Assert.Null(MemberSkills.SkillGroupKey(new() { ObjectType = objectType, StartNodeId = Guid.NewGuid() }));
     }
 
     [Fact]
     public void SkillsRequireAStaticRoot()
     {
-        Assert.Null(DirectoryHelper.SkillGroupKey(null));
-        Assert.Null(DirectoryHelper.SkillGroupKey(new() { ObjectType = "content" }));
-        Assert.Null(DirectoryHelper.SkillGroupKey(new() { ObjectType = "content", StartNodeId = Guid.Empty }));
-        Assert.Null(DirectoryHelper.SkillGroupKey(new()
+        Assert.Null(MemberSkills.SkillGroupKey(null));
+        Assert.Null(MemberSkills.SkillGroupKey(new() { ObjectType = "content" }));
+        Assert.Null(MemberSkills.SkillGroupKey(new() { ObjectType = "content", StartNodeId = Guid.Empty }));
+        Assert.Null(MemberSkills.SkillGroupKey(new()
         {
             ObjectType = "content", StartNodeId = Guid.NewGuid(), DynamicRoot = new()
         }));
-        Assert.Null(DirectoryHelper.SkillGroupKey(new()
+        Assert.Null(MemberSkills.SkillGroupKey(new()
         {
             ObjectType = "content", StartNodeId = Guid.NewGuid(), StartNodeQuery = "$root"
         }));
@@ -42,10 +42,10 @@ public class DirectoryTests
     [Fact]
     public void SkillTermsKeepDistinctPositiveIdsIncludingUnknownOnes()
     {
-        var terms = DevsApiController.SkillTerms([12, 34, 12, 0, -56, int.MaxValue]);
+        var terms = MemberDirectory.SkillTerms([12, 34, 12, 0, -56, int.MaxValue]);
 
         Assert.Equal(["12", "34", "2147483647"], terms);
-        Assert.Empty(DevsApiController.SkillTerms([-12, 0]));
+        Assert.Empty(MemberDirectory.SkillTerms([-12, 0]));
     }
 
     [Fact]
@@ -80,6 +80,6 @@ public class DirectoryTests
     [InlineData("Ada９")]
     public void ProfilesRejectNamesOutsideTheAsciiRoute(string? username)
     {
-        Assert.False(DevsApiController.IsProfileUsername(username));
+        Assert.False(MemberProfileController.IsProfileUsername(username));
     }
 }

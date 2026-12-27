@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
@@ -22,6 +24,12 @@ public class MemberConverter(
         var content = publishedMemberCache.Get(member);
         return content == null ? null : FromContent(content);
     }
+
+    internal IEnumerable<Member> ApprovedMembersWithUsernames(IEnumerable<IMember> members) =>
+        members.Where(member => member.IsApproved)
+            .Select(FromMember)
+            .OfType<Member>()
+            .Where(member => !string.IsNullOrWhiteSpace(member.Username));
 
     public PublicMember? ToPublicMember(IPublishedContent? content)
     {
