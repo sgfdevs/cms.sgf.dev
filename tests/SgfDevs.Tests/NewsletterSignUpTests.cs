@@ -31,7 +31,8 @@ public class NewsletterSignUpTests
         Assert.Equal(HttpMethod.Post, provider.Request.Method);
         Assert.Equal(new Uri(Endpoint), provider.Request.RequestUri);
 
-        var payload = JsonElement.Parse(await provider.Request.Content!.ReadAsStringAsync());
+        var requestBody = await provider.Request.Content!.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        var payload = JsonElement.Parse(requestBody);
         Assert.Equal(2, payload.GetPropertyCount());
         Assert.Equal(Email, payload.GetProperty("email").GetString());
         Assert.Equal(ListId, Assert.Single(payload.GetProperty("list_uuids").EnumerateArray()).GetString());
