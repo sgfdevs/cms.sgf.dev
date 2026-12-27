@@ -62,7 +62,7 @@ public class PasswordRecoveryController(
             return RecoveryUnavailable();
         }
 
-        Response.OnCompleted(() => SendResetEmailAsync(model.Email, from, resetPage));
+        await SendResetEmailAsync(model.Email, from, resetPage);
         return NoContent();
     }
 
@@ -231,14 +231,14 @@ public class PasswordRecoveryController(
 
     private async Task SendResetEmailAsync(string email, string from, Uri resetPage)
     {
+        var member = await members.FindByEmailAsync(email);
+        if (member is not { IsApproved: true, IsExternalOnly: false } || string.IsNullOrWhiteSpace(member.Email))
+        {
+            return;
+        }
+
         try
         {
-            var member = await members.FindByEmailAsync(email);
-            if (member is not { IsApproved: true, IsExternalOnly: false } || string.IsNullOrWhiteSpace(member.Email))
-            {
-                return;
-            }
-
             var token = await members.GeneratePasswordResetTokenAsync(member);
             var message = ResetEmail(from, member, resetPage, token);
             await emailSender.SendAsync(message, "PasswordReset", enableNotification: true,
