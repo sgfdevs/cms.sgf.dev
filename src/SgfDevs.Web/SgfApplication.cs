@@ -35,8 +35,7 @@ public static class SgfApplication
         umbracoBuilder.SetServerRegistrar(new FixedServerRoleAccessor(builder.Configuration));
         umbracoBuilder.Build();
 
-        builder.Services.AddHttpClient();
-        builder.Services.AddHttpClient(nameof(NewsletterHelper))
+        builder.Services.AddHttpClient<NewsletterHelper>()
             .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
         var app = builder.Build();

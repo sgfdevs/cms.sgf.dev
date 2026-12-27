@@ -6,18 +6,10 @@ using Microsoft.Extensions.Configuration;
 
 namespace SgfDevs.Newsletter;
 
-public class NewsletterHelper
+public class NewsletterHelper(HttpClient client, IConfiguration configuration)
 {
-    private readonly IHttpClientFactory _httpClientFactory;
-    private readonly string? _endpoint;
-    private readonly string? _listId;
-
-    public NewsletterHelper(IConfiguration configuration, IHttpClientFactory httpClientFactory)
-    {
-        _httpClientFactory = httpClientFactory;
-        _endpoint = configuration["SGFDevs:NewsletterEndpoint"];
-        _listId = configuration["SGFDevs:NewsletterListId"];
-    }
+    private readonly string? _endpoint = configuration["SGFDevs:NewsletterEndpoint"];
+    private readonly string? _listId = configuration["SGFDevs:NewsletterListId"];
 
     public async Task<bool> Subscribe(string email)
     {
@@ -28,13 +20,8 @@ public class NewsletterHelper
 
         try
         {
-            using var client = _httpClientFactory.CreateClient(nameof(NewsletterHelper));
-            using var request = new HttpRequestMessage(HttpMethod.Post, _endpoint)
-            {
-                Content = JsonContent.Create(new { email, list_uuids = new[] { _listId } })
-            };
-
-            using var response = await client.SendAsync(request);
+            var payload = new { email, list_uuids = new[] { _listId } };
+            using var response = await client.PostAsJsonAsync(_endpoint, payload);
             if (!response.IsSuccessStatusCode)
             {
                 return false;

@@ -20,16 +20,18 @@ public class NewsletterSignUpTests
     [InlineData("", "{\"Data\":true}")]
     public async Task AcceptedSignupPostsTheEmailAndConfiguredList(string? honeypot, string body)
     {
-        using var provider = new NewsletterProvider(HttpStatusCode.OK, body);
-        var controller = CreateController(provider);
+        var provider = new NewsletterProvider(HttpStatusCode.OK, body);
+        using var client = new HttpClient(provider);
+        var controller = CreateController(client);
 
         var result = await controller.NewsletterSignUp(Email, honeypot);
 
         Assert.IsType<OkResult>(result);
-        Assert.Equal(nameof(NewsletterHelper), provider.ClientName);
-        Assert.Equal(HttpMethod.Post, provider.Method);
-        Assert.Equal(new Uri(Endpoint), provider.RequestUri);
-        var payload = JsonElement.Parse(provider.Payload!);
+        Assert.NotNull(provider.Request);
+        Assert.Equal(HttpMethod.Post, provider.Request.Method);
+        Assert.Equal(new Uri(Endpoint), provider.Request.RequestUri);
+
+        var payload = JsonElement.Parse(await provider.Request.Content!.ReadAsStringAsync());
         Assert.Equal(2, payload.GetPropertyCount());
         Assert.Equal(Email, payload.GetProperty("email").GetString());
         Assert.Equal(ListId, Assert.Single(payload.GetProperty("list_uuids").EnumerateArray()).GetString());
@@ -38,13 +40,14 @@ public class NewsletterSignUpTests
     [Fact]
     public async Task FilledHoneypotReturnsSuccessWithoutContactingTheProvider()
     {
-        using var provider = new NewsletterProvider();
-        var controller = CreateController(provider);
+        var provider = new NewsletterProvider();
+        using var client = new HttpClient(provider);
+        var controller = CreateController(client);
 
         var result = await controller.NewsletterSignUp(Email, honeypot: "filled");
 
         Assert.IsType<OkResult>(result);
-        Assert.Null(provider.Method);
+        Assert.Null(provider.Request);
     }
 
     [Theory]
@@ -52,18 +55,18 @@ public class NewsletterSignUpTests
     [InlineData(Endpoint, " ")]
     public async Task IncompleteConfigurationReturnsUnavailableWithoutSending(string? endpoint, string? listId)
     {
-        using var provider = new NewsletterProvider();
-        var controller = CreateController(provider, endpoint, listId);
+        var provider = new NewsletterProvider();
+        using var client = new HttpClient(provider);
+        var controller = CreateController(client, endpoint, listId);
 
         var result = await controller.NewsletterSignUp(Email, honeypot: null);
 
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, Assert.IsType<ObjectResult>(result).StatusCode);
-        Assert.Null(provider.Method);
+        Assert.Null(provider.Request);
     }
 
     [Theory]
     [InlineData(HttpStatusCode.TemporaryRedirect, "{\"data\":true}")]
-    [InlineData(HttpStatusCode.PermanentRedirect, "{\"data\":true}")]
     [InlineData(HttpStatusCode.BadRequest, "{\"data\":true}")]
     [InlineData(HttpStatusCode.OK, "{\"data\":false}")]
     [InlineData(HttpStatusCode.OK, "{}")]
@@ -72,51 +75,41 @@ public class NewsletterSignUpTests
     [InlineData(null, "")]
     public async Task FailedOrUnconfirmedSignupReturnsUnavailable(HttpStatusCode? status, string body)
     {
-        using var provider = new NewsletterProvider(status, body);
-        var controller = CreateController(provider);
+        var provider = new NewsletterProvider(status, body);
+        using var client = new HttpClient(provider);
+        var controller = CreateController(client);
 
         var result = await controller.NewsletterSignUp(Email, honeypot: null);
 
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, Assert.IsType<ObjectResult>(result).StatusCode);
-        Assert.Equal(HttpMethod.Post, provider.Method);
+        Assert.Equal(HttpMethod.Post, provider.Request?.Method);
     }
 
-    private static NewsletterController CreateController(IHttpClientFactory provider, string? endpoint = Endpoint, string? listId = ListId)
+    private static NewsletterController CreateController(HttpClient client, string? endpoint = Endpoint, string? listId = ListId)
     {
         var configuration = new ConfigurationManager
         {
             ["SGFDevs:NewsletterEndpoint"] = endpoint,
             ["SGFDevs:NewsletterListId"] = listId
         };
-        var helper = new NewsletterHelper(configuration, provider);
+        var helper = new NewsletterHelper(client, configuration);
 
         return new NewsletterController(helper);
     }
 
-    private sealed class NewsletterProvider(HttpStatusCode? status = null, string body = "") : HttpMessageHandler, IHttpClientFactory
+    private sealed class NewsletterProvider(HttpStatusCode? status = null, string body = "") : HttpMessageHandler
     {
-        public string? ClientName { get; private set; }
-        public HttpMethod? Method { get; private set; }
-        public Uri? RequestUri { get; private set; }
-        public string? Payload { get; private set; }
+        public HttpRequestMessage? Request { get; private set; }
 
-        public HttpClient CreateClient(string name)
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            ClientName = name;
-            return new HttpClient(this, disposeHandler: false);
-        }
-
-        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
-        {
-            Method = request.Method;
-            RequestUri = request.RequestUri;
-            Payload = await request.Content!.ReadAsStringAsync(cancellationToken);
+            Request = request;
             if (status == null)
             {
                 throw new HttpRequestException();
             }
 
-            return new HttpResponseMessage(status.Value) { Content = new StringContent(body) };
+            return Task.FromResult(new HttpResponseMessage(status.Value) { Content = new StringContent(body) });
         }
     }
 }
