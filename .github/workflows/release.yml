@@ -1,13 +1,7 @@
 name: Release
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'src/SgfDevs.Web/**'
-      - 'Dockerfile'
-      - '.github/workflows/**'
-      - '.releaserc.json'
+  workflow_dispatch:
 
 permissions:
   contents: write
