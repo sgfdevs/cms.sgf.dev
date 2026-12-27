@@ -11,6 +11,7 @@ on:
       - SgfDevs.slnx
       - .editorconfig
       - Directory.Build.props
+      - global.json
       - .github/workflows/**
 
 permissions:
@@ -36,6 +37,7 @@ jobs:
               - SgfDevs.slnx
               - .editorconfig
               - Directory.Build.props
+              - global.json
               - .github/workflows/ci.yml
             workflows:
               - .github/workflows/**
