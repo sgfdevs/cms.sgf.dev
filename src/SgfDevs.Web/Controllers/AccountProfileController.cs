@@ -39,7 +39,7 @@ namespace SGFDevs.Controllers;
 public sealed class AccountProfileController(
     IMemberService members,
     IUmbracoMapper mapper,
-    DirectoryHelper directory,
+    MemberSkills memberSkills,
     IDocumentCacheService documents,
     IDocumentNavigationQueryService navigation,
     IMediaService media,
@@ -295,9 +295,8 @@ public sealed class AccountProfileController(
 
     private async Task<ProfileOption[]?> SkillOptionsAsync()
     {
-        var skills = await directory.TryGetSkillsAsync();
-        return skills?.Select(skill => new ProfileOption(skill.Key,
-            string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName)).ToArray();
+        var skills = await memberSkills.TryGetSkillsAsync();
+        return skills?.Select(skill => new ProfileOption(skill.Key, MemberSkills.Label(skill))).ToArray();
     }
 
     private async Task<ProfileOption[]?> GroupOptionsAsync()

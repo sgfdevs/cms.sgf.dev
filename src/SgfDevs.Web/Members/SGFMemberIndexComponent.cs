@@ -64,7 +64,7 @@ public class SGFMemberIndexComponent : IAsyncComponent
                 continue;
             }
 
-            names.Add(string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName);
+            names.Add(MemberSkills.Label(skill));
             keys.Add(skill.Key.ToString());
             ids.Add(skill.Id.ToString());
         }

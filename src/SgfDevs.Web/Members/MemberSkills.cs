@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
-using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Services;
@@ -14,8 +13,7 @@ using TagGroup = Umbraco.Cms.Web.Common.PublishedModels.TagGroup;
 
 namespace SgfDevs.Members;
 
-public class DirectoryHelper(
-    IMemberService memberService,
+public sealed class MemberSkills(
     IPublishedContentTypeCache contentTypes,
     IDocumentCacheService documents,
     IDocumentNavigationQueryService navigation)
@@ -58,8 +56,6 @@ public class DirectoryHelper(
         return key;
     }
 
-    public IEnumerable<IMember> GetDirectoryMembers() =>
-        memberService.GetAll(0, 500, out _)
-            .Where(member => member.IsApproved
-                && !string.IsNullOrWhiteSpace(member.GetValue<string>("username")));
+    internal static string Label(Tag skill) =>
+        string.IsNullOrEmpty(skill.DisplayName) ? skill.Name : skill.DisplayName;
 }

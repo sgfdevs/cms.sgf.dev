@@ -10,7 +10,8 @@ public sealed class MembersComposer : IComposer
     {
         builder.Services.AddSingleton<MemberConverter>();
         builder.Services.AddSingleton<MemberTagDisplayService>();
-        builder.Services.AddScoped<DirectoryHelper>();
+        builder.Services.AddScoped<MemberDirectory>();
+        builder.Services.AddScoped<MemberSkills>();
         builder.Components().Append<SGFMemberIndexComponent>();
     }
 }
