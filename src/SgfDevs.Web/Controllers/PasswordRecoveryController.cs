@@ -10,6 +10,7 @@ using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using SgfDevs.Configuration;
+using SgfDevs.Extensions;
 using SgfDevs.Members;
 using SgfDevs.Models;
 using Umbraco.Cms.Core.Configuration.Models;
@@ -22,7 +23,6 @@ using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
-using Home = Umbraco.Cms.Web.Common.PublishedModels.Home;
 using ResetPasswordPage = Umbraco.Cms.Web.Common.PublishedModels.ResetPassword;
 
 namespace SgfDevs.Controllers;
@@ -152,27 +152,8 @@ public class PasswordRecoveryController(
 
     private async Task<Uri?> FindResetPageAsync(Uri origin)
     {
-        var foundRoots = navigation.TryGetRootKeysOfType(Home.ModelTypeAlias, out var rootKeys);
-        if (!foundRoots)
-        {
-            return null;
-        }
-
-        var roots = await documents.GetByKeysAsync(rootKeys.ToArray(), preview: false);
-        var home = roots.OfType<Home>().FirstOrDefault();
-        if (home == null)
-        {
-            return null;
-        }
-
-        var foundPages = navigation.TryGetDescendantsKeysOfType(home.Key, ResetPasswordPage.ModelTypeAlias, out var keys);
-        if (!foundPages)
-        {
-            return null;
-        }
-
-        var pages = await documents.GetByKeysAsync(keys.ToArray(), preview: false);
-        var page = pages.OfType<ResetPasswordPage>().FirstOrDefault();
+        var pages = await documents.GetHomeDescendantsAsync(navigation, ResetPasswordPage.ModelTypeAlias);
+        var page = pages?.OfType<ResetPasswordPage>().FirstOrDefault();
         if (page == null)
         {
             return null;
