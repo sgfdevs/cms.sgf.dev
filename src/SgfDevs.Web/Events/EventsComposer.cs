@@ -25,6 +25,7 @@ public sealed class EventsComposer : IComposer
         services.AddScoped<SessionizeApiClient>();
         services.AddScoped<MeetupApiClient>();
         services.AddScoped<SessionizeSpeakerMediaService>();
+        services.AddScoped<SessionizeContentWriter>();
         services.AddScoped<SessionizeEventSyncService>();
 
         services.AddSingleton<SessionizeEventSyncBackgroundJob>();
