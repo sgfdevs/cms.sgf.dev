@@ -31,7 +31,7 @@ public class AccountSessionController(
     [HttpGet("session")]
     public async Task<MemberSession> Session()
     {
-        var member = await GetCurrentMemberAsync();
+        var member = await GetSessionMemberOrClearCookieAsync();
         if (member == null)
         {
             return new MemberSession();
@@ -52,9 +52,9 @@ public class AccountSessionController(
         scope.EagerWriteLock(Constants.Locks.MemberTree);
 
         var username = request.Username.Trim();
-        var candidate = await members.FindByNameAsync(username);
-        var member = await MemberAccess.GetApprovedIdentityAsync(memberService, mapper, candidate);
-        if (member == null || !string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
+        var member = await members.FindByNameAsync(username);
+        if (member is not { IsApproved: true, IsExternalOnly: false } ||
+            !string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
         {
             return LoginError();
         }
@@ -91,7 +91,7 @@ public class AccountSessionController(
         using var scope = scopes.CreateCoreScope(repositoryCacheMode: RepositoryCacheMode.None);
         scope.EagerWriteLock(Constants.Locks.MemberTree);
 
-        var member = await GetCurrentMemberAsync();
+        var member = await GetSessionMemberOrClearCookieAsync();
         if (member == null)
         {
             return Unauthorized();
@@ -107,7 +107,7 @@ public class AccountSessionController(
         return NoContent();
     }
 
-    private async Task<IMember?> GetCurrentMemberAsync()
+    private async Task<IMember?> GetSessionMemberOrClearCookieAsync()
     {
         if (!members.IsLoggedIn())
         {

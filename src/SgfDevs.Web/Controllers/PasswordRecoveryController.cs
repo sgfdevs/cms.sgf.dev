@@ -78,14 +78,7 @@ public class PasswordRecoveryController(
         scope.EagerWriteLock(Constants.Locks.MemberTree);
 
         var member = await members.FindByIdAsync(model.MemberId);
-        if (member is not { IsApproved: true })
-        {
-            return ResetFailure(InvalidLink);
-        }
-
-        // Umbraco's key query bypasses the ID cache used by the identity store.
-        var current = await memberService.GetByKeysAsync([member.Key]);
-        if (!MatchesStoredMember(member, current.SingleOrDefault()))
+        if (member is not { IsApproved: true, IsExternalOnly: false })
         {
             return ResetFailure(InvalidLink);
         }
@@ -119,7 +112,12 @@ public class PasswordRecoveryController(
         }
 
         // Umbraco derives the token stamp from the password hash when no stamp is stored.
-        return !string.IsNullOrWhiteSpace(stored.SecurityStamp) || stored.RawPasswordValue == member.PasswordHash;
+        if (string.IsNullOrWhiteSpace(stored.SecurityStamp))
+        {
+            return !string.IsNullOrWhiteSpace(member.PasswordHash) && stored.RawPasswordValue == member.PasswordHash;
+        }
+
+        return true;
     }
 
     private ActionResult ResetFailure(string message)
@@ -236,7 +234,7 @@ public class PasswordRecoveryController(
         try
         {
             var member = await members.FindByEmailAsync(email);
-            if (member is not { IsApproved: true } || string.IsNullOrWhiteSpace(member.Email))
+            if (member is not { IsApproved: true, IsExternalOnly: false } || string.IsNullOrWhiteSpace(member.Email))
             {
                 return;
             }

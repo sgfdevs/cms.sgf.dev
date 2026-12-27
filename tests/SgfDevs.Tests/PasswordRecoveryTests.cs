@@ -80,8 +80,8 @@ public class PasswordRecoveryTests
     [InlineData(true, "first", "first", true)]
     [InlineData(false, "first", "first", false)]
     [InlineData(true, "first", "second", false)]
-    [InlineData(true, "second", "first", false)]
-    public void ResetRequiresCurrentApprovalAndMatchingStamp(bool approved, string identityStamp, string storedStamp, bool expected)
+    [InlineData(true, null, "first", false)]
+    public void ResetRequiresCurrentApprovalAndMatchingStamp(bool approved, string? identityStamp, string storedStamp, bool expected)
     {
         var identity = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", true, "Ada");
         identity.SecurityStamp = identityStamp;
@@ -91,38 +91,31 @@ public class PasswordRecoveryTests
         Assert.Equal(expected, PasswordRecoveryController.MatchesStoredMember(identity, stored));
     }
 
-    [Fact]
-    public void ResetChecksThePasswordHashForMembersWithoutAStamp()
+    [Theory]
+    [InlineData("first", "first", true)]
+    [InlineData("first", "second", false)]
+    [InlineData(null, null, false)]
+    public void ResetRequiresMatchingPasswordHashesWithoutAStamp(string? identityHash, string? storedHash, bool expected)
     {
         var identity = MemberIdentityUser.CreateNew("ada", "ada@example.test", "Member", true, "Ada");
         identity.SecurityStamp = null;
-        identity.PasswordHash = "first";
+        identity.PasswordHash = identityHash;
+
         var strings = new DefaultShortStringHelper(Options.Create(new RequestHandlerSettings()));
-        var stored = new Member(new MemberType(strings, -1)) { IsApproved = true, SecurityStamp = null, RawPasswordValue = "first" };
+        var stored = new Member(new MemberType(strings, -1)) { IsApproved = true, SecurityStamp = null, RawPasswordValue = storedHash };
 
-        Assert.True(PasswordRecoveryController.MatchesStoredMember(identity, stored));
-
-        stored.RawPasswordValue = "second";
-        Assert.False(PasswordRecoveryController.MatchesStoredMember(identity, stored));
+        Assert.Equal(expected, PasswordRecoveryController.MatchesStoredMember(identity, stored));
     }
 
     [Theory]
-    [InlineData("InvalidToken")]
-    [InlineData("Unknown")]
-    public void ResetErrorsHideIdentityDetails(string code)
+    [InlineData("InvalidToken", "This reset link is invalid or has expired.")]
+    [InlineData("Unknown", "This reset link is invalid or has expired.")]
+    [InlineData("PasswordTooShort", "Passwords must be at least 12 characters.")]
+    public void ResetErrorsHideIdentityDetails(string code, string expected)
     {
         var result = IdentityResult.Failed(new IdentityError { Code = code, Description = "Sensitive detail" });
 
-        Assert.Equal("This reset link is invalid or has expired.", PasswordRecoveryController.ResetError(result, requiredLength: 10));
-    }
-
-    [Fact]
-    public void PasswordLengthFailureUsesTheConfiguredMinimumWithoutEchoingIdentityDetails()
-    {
-        var error = new IdentityError { Code = "PasswordTooShort", Description = "Sensitive detail" };
-        var result = IdentityResult.Failed(error);
-
-        Assert.Equal("Passwords must be at least 12 characters.", PasswordRecoveryController.ResetError(result, requiredLength: 12));
+        Assert.Equal(expected, PasswordRecoveryController.ResetError(result, requiredLength: 12));
     }
 
     [Fact]
@@ -139,7 +132,9 @@ public class PasswordRecoveryTests
 
         Validator.TryValidateObject(model, new ValidationContext(model), errors, validateAllProperties: true);
 
-        Assert.Contains(errors, error => error.MemberNames.Contains("Password") && error.ErrorMessage == PasswordValidationRules.ErrorMessage);
-        Assert.Contains(errors, error => error.MemberNames.Contains("ConfirmPassword") && error.ErrorMessage == "Passwords do not match.");
+        var fields = errors.ToDictionary(error => error.MemberNames.Single(), error => error.ErrorMessage);
+        Assert.Equal("You know the drill.. Password must contain at least one upper and lowercase letter, " +
+            "a numeric digit, a special character, and be at least 8 characters long.", fields["Password"]);
+        Assert.Equal("Passwords do not match.", fields["ConfirmPassword"]);
     }
 }

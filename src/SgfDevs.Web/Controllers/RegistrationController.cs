@@ -25,6 +25,7 @@ public sealed class RegistrationController(
     IMemberService members,
     ICoreScopeProvider scopes) : ControllerBase
 {
+    private const string RegistrationRole = "SGF Devs";
     private const string DuplicateEmail = "A member with that email already exists.";
     private const string DuplicateUsername = "Ope. This username is already taken.";
     private const string RegistrationFailed = "Unable to register this account.";
@@ -53,17 +54,12 @@ public sealed class RegistrationController(
             memberTypeAlias: "Member",
             isApproved: true,
             name: $"{model.FirstName} {model.LastName}");
+        identity.AddRole(RegistrationRole);
 
         var created = await manager.CreateAsync(identity, model.Password);
         if (!created.Succeeded)
         {
             return RegistrationError(CreationError(created));
-        }
-
-        var assigned = await manager.AddToRolesAsync(identity, ["SGF Devs"]);
-        if (!assigned.Succeeded)
-        {
-            return RegistrationError(RegistrationFailed);
         }
 
         var member = members.GetById(identity.Key);
@@ -78,6 +74,12 @@ public sealed class RegistrationController(
 
         var saved = members.Save(member);
         if (!saved.Success || !member.IsApproved)
+        {
+            return RegistrationError(RegistrationFailed);
+        }
+
+        // Umbraco can cancel group creation without failing CreateAsync.
+        if (!members.GetAllRoles(member.Id).Contains(RegistrationRole, StringComparer.OrdinalIgnoreCase))
         {
             return RegistrationError(RegistrationFailed);
         }
