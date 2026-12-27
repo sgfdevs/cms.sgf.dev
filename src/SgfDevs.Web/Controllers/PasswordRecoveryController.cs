@@ -9,21 +9,14 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using SgfDevs.Configuration;
-using SgfDevs.Extensions;
 using SgfDevs.Members;
 using SgfDevs.Models;
 using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Mail;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models.Email;
-using Umbraco.Cms.Core.Models.PublishedContent;
-using Umbraco.Cms.Core.PublishedCache;
-using Umbraco.Cms.Core.Routing;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
-using Umbraco.Cms.Core.Services.Navigation;
-using ResetPasswordPage = Umbraco.Cms.Web.Common.PublishedModels.ResetPassword;
 
 namespace SgfDevs.Controllers;
 
@@ -35,10 +28,7 @@ public class PasswordRecoveryController(
     IMemberManager members,
     IEmailSender emailSender,
     IOptions<GlobalSettings> globalSettings,
-    IOptions<SiteFeaturesOptions> site,
-    IDocumentNavigationQueryService navigation,
-    IDocumentCacheService documents,
-    IPublishedUrlProvider urls,
+    PasswordResetPageResolver resetPages,
     ILogger<PasswordRecoveryController> logger) : ControllerBase
 {
     private const string InvalidLink = "This reset link is invalid or has expired.";
@@ -49,13 +39,12 @@ public class PasswordRecoveryController(
     public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordModel model)
     {
         var from = globalSettings.Value.Smtp?.From;
-        var origin = PublicOrigin(site.Value.PublicOrigin);
-        if (!emailSender.IsEmailConfigured() || string.IsNullOrWhiteSpace(from) || origin == null)
+        if (!emailSender.IsEmailConfigured() || string.IsNullOrWhiteSpace(from))
         {
             return RecoveryUnavailable();
         }
 
-        var resetPage = await FindResetPageAsync(origin);
+        var resetPage = await resetPages.ResolveAsync();
         if (resetPage == null)
         {
             return RecoveryUnavailable();
@@ -117,73 +106,6 @@ public class PasswordRecoveryController(
     {
         ModelState.AddModelError(string.Empty, "Password reset is unavailable right now.");
         return ValidationProblem();
-    }
-
-    internal static Uri? PublicOrigin(string? value)
-    {
-        Uri.TryCreate(value, UriKind.Absolute, out var origin);
-        if (origin == null || !origin.IsWellFormedOriginalString())
-        {
-            return null;
-        }
-
-        var localHttp = origin.Scheme == Uri.UriSchemeHttp && origin.IsLoopback;
-        if (origin.Scheme != Uri.UriSchemeHttps && !localHttp)
-        {
-            return null;
-        }
-
-        var configured = origin.OriginalString;
-        if (configured.EndsWith('/'))
-        {
-            configured = configured[..^1];
-        }
-
-        var authority = origin.GetComponents(UriComponents.SchemeAndServer, UriFormat.UriEscaped);
-        var withPort = origin.GetComponents(UriComponents.SchemeAndServer | UriComponents.StrongPort, UriFormat.UriEscaped);
-        if (!configured.Equals(authority, StringComparison.OrdinalIgnoreCase) &&
-            !configured.Equals(withPort, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-
-        return origin;
-    }
-
-    private async Task<Uri?> FindResetPageAsync(Uri origin)
-    {
-        var pages = await documents.GetHomeDescendantsAsync(navigation, ResetPasswordPage.ModelTypeAlias);
-        var page = pages?.OfType<ResetPasswordPage>().FirstOrDefault();
-        if (page == null)
-        {
-            return null;
-        }
-
-        var path = urls.GetUrl(page, UrlMode.Relative, current: origin);
-        return ResetPageUrl(origin, path);
-    }
-
-    internal static Uri? ResetPageUrl(Uri origin, string? path)
-    {
-        if (string.IsNullOrEmpty(path) || !path.StartsWith('/') || path.StartsWith("//", StringComparison.Ordinal) ||
-            path.Contains('\\') || path.Any(char.IsControl))
-        {
-            return null;
-        }
-
-        Uri.TryCreate(origin, path, out var page);
-        if (page == null || !origin.IsBaseOf(page) || page.AbsolutePath.StartsWith("//", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var query = QueryHelpers.ParseQuery(page.Query);
-        if (query.ContainsKey("memberId") || query.ContainsKey("token"))
-        {
-            return null;
-        }
-
-        return page;
     }
 
     private async Task SendResetEmailAsync(string email, string from, Uri resetPage)

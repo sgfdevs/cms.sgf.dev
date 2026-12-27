@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using SGFDevs.Controllers;
+using SgfDevs.Members;
 using SGFDevs.ViewModels;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.Formats;
@@ -188,7 +189,7 @@ public class AccountProfileTests
         Assert.Null(ProfileImageUpload.ReadToken(protection, member, token[1..]));
         Assert.Equal(media, ProfileImageUpload.ReadToken(protection, member, token));
 
-        using var picker = JsonDocument.Parse(AccountProfileController.ImagePicker(media));
+        using var picker = JsonDocument.Parse(ProfileImageStore.ImagePicker(media));
         var image = Assert.Single(picker.RootElement.EnumerateArray());
         Assert.NotEqual(Guid.Empty, image.GetProperty("key").GetGuid());
         Assert.Equal(media, image.GetProperty("mediaKey").GetGuid());
