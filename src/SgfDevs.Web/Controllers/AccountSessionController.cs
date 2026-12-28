@@ -6,7 +6,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
-using Serilog.Context;
 using SgfDevs.Members;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core.Mapping;
@@ -84,10 +83,7 @@ public class AccountSessionController(
 
     private ActionResult LoginError(string reason)
     {
-        using (LogContext.Suspend())
-        {
-            logger.LogInformation("Member login failed: {Reason}", reason);
-        }
+        logger.LogInformation("Member login failed: {Reason}", reason);
 
         ModelState.AddModelError(string.Empty, "Unable to log in.");
         return ValidationProblem(ModelState);
