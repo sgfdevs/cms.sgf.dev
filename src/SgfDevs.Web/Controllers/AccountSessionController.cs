@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using SgfDevs.Members;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core.Mapping;
@@ -23,7 +24,8 @@ public class AccountSessionController(
     IMemberService memberService,
     IUmbracoMapper mapper,
     SignInManager<MemberIdentityUser> signIn,
-    IAntiforgery antiforgery) : ControllerBase
+    IAntiforgery antiforgery,
+    ILogger<AccountSessionController> logger) : ControllerBase
 {
     [HttpGet("session")]
     public async Task<MemberSession> Session()
@@ -48,24 +50,41 @@ public class AccountSessionController(
         var username = request.Username.Trim();
         var identity = await members.FindByNameAsync(username);
         var member = await MemberAccess.GetFreshIdentityAsync(memberService, mapper, identity);
-        if (!MemberAccess.CanUseSession(member) ||
-            !string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
+        if (identity == null)
         {
-            return LoginError();
+            return LoginError("Member not found");
+        }
+
+        if (!MemberAccess.CanUseSession(member))
+        {
+            return LoginError("Member not eligible for a session");
+        }
+
+        if (!string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
+        {
+            return LoginError("Username mismatch");
         }
 
         var result = await signIn.PasswordSignInAsync(
             member, request.Password, isPersistent: true, lockoutOnFailure: false);
         if (!result.Succeeded)
         {
-            return LoginError();
+            return LoginError(result switch
+            {
+                { IsLockedOut: true } => "Member locked out",
+                { IsNotAllowed: true } => "Sign-in not allowed",
+                { RequiresTwoFactor: true } => "Two-factor authentication required",
+                _ => "Sign-in failed"
+            });
         }
 
         return NoContent();
     }
 
-    private ActionResult LoginError()
+    private ActionResult LoginError(string reason)
     {
+        logger.LogInformation("Member login failed: {Reason}", reason);
+
         ModelState.AddModelError(string.Empty, "Unable to log in.");
         return ValidationProblem(ModelState);
     }
