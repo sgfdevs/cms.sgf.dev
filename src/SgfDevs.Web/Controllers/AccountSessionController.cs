@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using SgfDevs.Members;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core.Mapping;
@@ -23,7 +24,8 @@ public class AccountSessionController(
     IMemberService memberService,
     IUmbracoMapper mapper,
     SignInManager<MemberIdentityUser> signIn,
-    IAntiforgery antiforgery) : ControllerBase
+    IAntiforgery antiforgery,
+    ILogger<AccountSessionController> logger) : ControllerBase
 {
     [HttpGet("session")]
     public async Task<MemberSession> Session()
@@ -48,24 +50,42 @@ public class AccountSessionController(
         var username = request.Username.Trim();
         var identity = await members.FindByNameAsync(username);
         var member = await MemberAccess.GetFreshIdentityAsync(memberService, mapper, identity);
-        if (!MemberAccess.CanUseSession(member) ||
-            !string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
+        if (!MemberAccess.CanUseSession(member))
         {
-            return LoginError();
+            return LoginError(identity switch
+            {
+                null => "member_not_found",
+                { IsExternalOnly: true } => "external_only",
+                _ when member == null => "fresh_identity_unavailable",
+                _ => "session_ineligible"
+            });
+        }
+
+        if (!string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
+        {
+            return LoginError("username_mismatch");
         }
 
         var result = await signIn.PasswordSignInAsync(
             member, request.Password, isPersistent: true, lockoutOnFailure: false);
         if (!result.Succeeded)
         {
-            return LoginError();
+            return LoginError(result switch
+            {
+                { IsLockedOut: true } => "sign_in_locked_out",
+                { IsNotAllowed: true } => "sign_in_not_allowed",
+                { RequiresTwoFactor: true } => "sign_in_requires_two_factor",
+                _ => "sign_in_failed"
+            });
         }
 
+        MemberLoginLog.Write(logger, "success", HttpContext.TraceIdentifier);
         return NoContent();
     }
 
-    private ActionResult LoginError()
+    private ActionResult LoginError(string outcome)
     {
+        MemberLoginLog.Write(logger, outcome, HttpContext.TraceIdentifier);
         ModelState.AddModelError(string.Empty, "Unable to log in.");
         return ValidationProblem(ModelState);
     }

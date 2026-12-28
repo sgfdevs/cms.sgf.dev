@@ -1,6 +1,14 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Serilog;
+using Serilog.Context;
+using Serilog.Core;
+using Serilog.Events;
+using Serilog.Extensions.Logging;
 using SgfDevs.Members;
+using SGFDevs.Controllers;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core.Security;
 using Xunit;
@@ -46,6 +54,34 @@ public class AccountSessionTests
     }
 
     [Fact]
+    public void LoginLogExcludesRequestScopesAndTraceWithoutChangingSubsequentLogs()
+    {
+        var sink = new TestSink();
+        using var log = new LoggerConfiguration().Enrich.FromLogContext().WriteTo.Sink(sink).CreateLogger();
+        using var factory = new SerilogLoggerFactory(log);
+        var logger = factory.CreateLogger<AccountSessionController>();
+        using var activity = new Activity("request").Start();
+        using var session = LogContext.PushProperty("HttpSessionId", "private");
+        using var request = logger.BeginScope(new Dictionary<string, object> { ["RequestPath"] = "/private" });
+
+        MemberLoginLog.Write(logger, "sign_in_failed", "server-id");
+
+        var login = Assert.Single(sink.Events);
+        Assert.Equal(LogEventLevel.Information, login.Level);
+        Assert.Equal(["LoginOutcome", "RequestId", "SourceContext"], login.Properties.Keys.Order());
+        Assert.Equal("sign_in_failed", Assert.IsType<ScalarValue>(login.Properties["LoginOutcome"]).Value);
+        Assert.Equal("server-id", Assert.IsType<ScalarValue>(login.Properties["RequestId"]).Value);
+        Assert.Null(login.TraceId);
+        Assert.Null(login.SpanId);
+
+        logger.LogInformation("Next event");
+        var next = sink.Events.Last();
+        Assert.Equal(activity.TraceId, next.TraceId);
+        Assert.Contains("HttpSessionId", next.Properties.Keys);
+        Assert.Contains("RequestPath", next.Properties.Keys);
+    }
+
+    [Fact]
     public void MissingCredentialsUseTheLoginFormFieldMessages()
     {
         var request = new MemberLoginRequest();
@@ -68,5 +104,12 @@ public class AccountSessionTests
         var valid = Validator.TryValidateObject(request, new ValidationContext(request), null, validateAllProperties: true);
 
         Assert.Equal(expected, valid);
+    }
+
+    private sealed class TestSink : ILogEventSink
+    {
+        public List<LogEvent> Events { get; } = [];
+
+        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
     }
 }
