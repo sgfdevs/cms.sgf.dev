@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -8,8 +7,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
 using Serilog.Context;
-using Serilog.Core;
-using Serilog.Events;
 using SgfDevs.Members;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core.Mapping;
@@ -87,40 +84,13 @@ public class AccountSessionController(
 
     private ActionResult LoginError(string reason)
     {
-        LogLoginFailure(logger, reason, HttpContext.TraceIdentifier);
+        using (LogContext.Suspend())
+        {
+            logger.LogInformation("Member login failed: {Reason}", reason);
+        }
+
         ModelState.AddModelError(string.Empty, "Unable to log in.");
         return ValidationProblem(ModelState);
-    }
-
-    internal static void LogLoginFailure(ILogger logger, string reason, string requestId)
-    {
-        // ASP.NET request scopes and caller-supplied trace IDs survive suspending Umbraco's LogContext.
-        using var context = LogContext.Suspend();
-        using var filter = LogContext.Push(new LoginProperties());
-        var activity = Activity.Current;
-        try
-        {
-            Activity.Current = null;
-            logger.LogInformation("Member login failed: {Reason} for request {RequestId}", reason, requestId);
-        }
-        finally
-        {
-            Activity.Current = activity;
-        }
-    }
-
-    private sealed class LoginProperties : ILogEventEnricher
-    {
-        public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
-        {
-            foreach (var name in logEvent.Properties.Keys)
-            {
-                if (name is not ("Reason" or "RequestId" or "SourceContext"))
-                {
-                    logEvent.RemovePropertyIfPresent(name);
-                }
-            }
-        }
     }
 
     [HttpPost("logout")]

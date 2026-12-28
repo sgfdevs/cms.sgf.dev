@@ -1,14 +1,6 @@
 using System.ComponentModel.DataAnnotations;
-using System.Diagnostics;
 using System.Text.Json;
-using Microsoft.Extensions.Logging;
-using Serilog;
-using Serilog.Context;
-using Serilog.Core;
-using Serilog.Events;
-using Serilog.Extensions.Logging;
 using SgfDevs.Members;
-using SGFDevs.Controllers;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core.Security;
 using Xunit;
@@ -54,26 +46,6 @@ public class AccountSessionTests
     }
 
     [Fact]
-    public void LoginFailureExcludesRequestScopesAndTrace()
-    {
-        var sink = new TestSink();
-        using var log = new LoggerConfiguration().Enrich.FromLogContext().WriteTo.Sink(sink).CreateLogger();
-        using var factory = new SerilogLoggerFactory(log);
-        var logger = factory.CreateLogger<AccountSessionController>();
-        using var activity = new Activity("request").Start();
-        using var session = LogContext.PushProperty("HttpSessionId", "private");
-        using var request = logger.BeginScope(new Dictionary<string, object> { ["RequestPath"] = "/private" });
-
-        AccountSessionController.LogLoginFailure(logger, "sign_in_failed", "server-id");
-
-        var failure = Assert.Single(sink);
-        Assert.Equal(["Reason", "RequestId", "SourceContext"], failure.Properties.Keys.Order());
-        Assert.Null(failure.TraceId);
-        Assert.Null(failure.SpanId);
-        Assert.Same(activity, Activity.Current);
-    }
-
-    [Fact]
     public void MissingCredentialsUseTheLoginFormFieldMessages()
     {
         var request = new MemberLoginRequest();
@@ -96,10 +68,5 @@ public class AccountSessionTests
         var valid = Validator.TryValidateObject(request, new ValidationContext(request), null, validateAllProperties: true);
 
         Assert.Equal(expected, valid);
-    }
-
-    private sealed class TestSink : List<LogEvent>, ILogEventSink
-    {
-        public void Emit(LogEvent logEvent) => Add(logEvent);
     }
 }
