@@ -1,10 +1,11 @@
 FROM mcr.microsoft.com/dotnet/sdk:11.0 AS publish
 ARG TARGETARCH
+ENV DOTNET_CLI_TELEMETRY_OPTOUT=1
 WORKDIR /src
 COPY src/SgfDevs.Web/SgfDevs.Web.csproj ./
 RUN dotnet restore --arch $TARGETARCH
 COPY src/SgfDevs.Web/ ./
-RUN dotnet publish -c Release --no-restore --arch $TARGETARCH --self-contained false -o /app/publish \
+RUN dotnet publish -c Release --no-restore --arch $TARGETARCH --self-contained false -p:CompressionEnabled=false -o /app/publish \
     && mkdir -p \
         /app/publish/umbraco/Data \
         /app/publish/umbraco/Logs \
