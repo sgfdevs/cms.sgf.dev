@@ -52,17 +52,17 @@ public class AccountSessionController(
         var member = await MemberAccess.GetFreshIdentityAsync(memberService, mapper, identity);
         if (identity == null)
         {
-            return LoginError("member_not_found");
+            return LoginError("Member not found");
         }
 
         if (!MemberAccess.CanUseSession(member))
         {
-            return LoginError("session_ineligible");
+            return LoginError("Member not eligible for a session");
         }
 
         if (!string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
         {
-            return LoginError("username_mismatch");
+            return LoginError("Username mismatch");
         }
 
         var result = await signIn.PasswordSignInAsync(
@@ -71,10 +71,10 @@ public class AccountSessionController(
         {
             return LoginError(result switch
             {
-                { IsLockedOut: true } => "sign_in_locked_out",
-                { IsNotAllowed: true } => "sign_in_not_allowed",
-                { RequiresTwoFactor: true } => "sign_in_requires_two_factor",
-                _ => "sign_in_failed"
+                { IsLockedOut: true } => "Member locked out",
+                { IsNotAllowed: true } => "Sign-in not allowed",
+                { RequiresTwoFactor: true } => "Two-factor authentication required",
+                _ => "Sign-in failed"
             });
         }
 
