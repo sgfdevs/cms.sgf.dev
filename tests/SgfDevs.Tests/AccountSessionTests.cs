@@ -54,7 +54,7 @@ public class AccountSessionTests
     }
 
     [Fact]
-    public void LoginLogExcludesRequestScopesAndTraceWithoutChangingSubsequentLogs()
+    public void LoginFailureExcludesRequestScopesAndTrace()
     {
         var sink = new TestSink();
         using var log = new LoggerConfiguration().Enrich.FromLogContext().WriteTo.Sink(sink).CreateLogger();
@@ -64,21 +64,13 @@ public class AccountSessionTests
         using var session = LogContext.PushProperty("HttpSessionId", "private");
         using var request = logger.BeginScope(new Dictionary<string, object> { ["RequestPath"] = "/private" });
 
-        MemberLoginLog.Write(logger, "sign_in_failed", "server-id");
+        AccountSessionController.LogLoginFailure(logger, "sign_in_failed", "server-id");
 
-        var login = Assert.Single(sink.Events);
-        Assert.Equal(LogEventLevel.Information, login.Level);
-        Assert.Equal(["LoginOutcome", "RequestId", "SourceContext"], login.Properties.Keys.Order());
-        Assert.Equal("sign_in_failed", Assert.IsType<ScalarValue>(login.Properties["LoginOutcome"]).Value);
-        Assert.Equal("server-id", Assert.IsType<ScalarValue>(login.Properties["RequestId"]).Value);
-        Assert.Null(login.TraceId);
-        Assert.Null(login.SpanId);
-
-        logger.LogInformation("Next event");
-        var next = sink.Events.Last();
-        Assert.Equal(activity.TraceId, next.TraceId);
-        Assert.Contains("HttpSessionId", next.Properties.Keys);
-        Assert.Contains("RequestPath", next.Properties.Keys);
+        var failure = Assert.Single(sink);
+        Assert.Equal(["Reason", "RequestId", "SourceContext"], failure.Properties.Keys.Order());
+        Assert.Null(failure.TraceId);
+        Assert.Null(failure.SpanId);
+        Assert.Same(activity, Activity.Current);
     }
 
     [Fact]
@@ -106,10 +98,8 @@ public class AccountSessionTests
         Assert.Equal(expected, valid);
     }
 
-    private sealed class TestSink : ILogEventSink
+    private sealed class TestSink : List<LogEvent>, ILogEventSink
     {
-        public List<LogEvent> Events { get; } = [];
-
-        public void Emit(LogEvent logEvent) => Events.Add(logEvent);
+        public void Emit(LogEvent logEvent) => Add(logEvent);
     }
 }

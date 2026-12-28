@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.AspNetCore.Authentication;
@@ -6,6 +7,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging;
+using Serilog.Context;
+using Serilog.Core;
+using Serilog.Events;
 using SgfDevs.Members;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core.Mapping;
@@ -50,15 +54,14 @@ public class AccountSessionController(
         var username = request.Username.Trim();
         var identity = await members.FindByNameAsync(username);
         var member = await MemberAccess.GetFreshIdentityAsync(memberService, mapper, identity);
+        if (identity == null)
+        {
+            return LoginError("member_not_found");
+        }
+
         if (!MemberAccess.CanUseSession(member))
         {
-            return LoginError(identity switch
-            {
-                null => "member_not_found",
-                { IsExternalOnly: true } => "external_only",
-                _ when member == null => "fresh_identity_unavailable",
-                _ => "session_ineligible"
-            });
+            return LoginError("session_ineligible");
         }
 
         if (!string.Equals(member.UserName, username, StringComparison.OrdinalIgnoreCase))
@@ -79,15 +82,45 @@ public class AccountSessionController(
             });
         }
 
-        MemberLoginLog.Write(logger, "success", HttpContext.TraceIdentifier);
         return NoContent();
     }
 
-    private ActionResult LoginError(string outcome)
+    private ActionResult LoginError(string reason)
     {
-        MemberLoginLog.Write(logger, outcome, HttpContext.TraceIdentifier);
+        LogLoginFailure(logger, reason, HttpContext.TraceIdentifier);
         ModelState.AddModelError(string.Empty, "Unable to log in.");
         return ValidationProblem(ModelState);
+    }
+
+    internal static void LogLoginFailure(ILogger logger, string reason, string requestId)
+    {
+        // ASP.NET request scopes and caller-supplied trace IDs survive suspending Umbraco's LogContext.
+        using var context = LogContext.Suspend();
+        using var filter = LogContext.Push(new LoginProperties());
+        var activity = Activity.Current;
+        try
+        {
+            Activity.Current = null;
+            logger.LogInformation("Member login failed: {Reason} for request {RequestId}", reason, requestId);
+        }
+        finally
+        {
+            Activity.Current = activity;
+        }
+    }
+
+    private sealed class LoginProperties : ILogEventEnricher
+    {
+        public void Enrich(LogEvent logEvent, ILogEventPropertyFactory propertyFactory)
+        {
+            foreach (var name in logEvent.Properties.Keys)
+            {
+                if (name is not ("Reason" or "RequestId" or "SourceContext"))
+                {
+                    logEvent.RemovePropertyIfPresent(name);
+                }
+            }
+        }
     }
 
     [HttpPost("logout")]
