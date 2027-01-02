@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging;
 using SgfDevs.Extensions;
 using SGFDevs.ViewModels;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
@@ -16,6 +17,7 @@ namespace SgfDevs.Members;
 
 public sealed class MemberDirectory(
     IMemberService memberService,
+    AppCaches caches,
     IExamineManager examineManager,
     MemberConverter converter,
     MemberTagDisplayService tags,
@@ -36,7 +38,11 @@ public sealed class MemberDirectory(
             return null;
         }
 
-        var total = EligibleMembers().Count();
+        var total = caches.RuntimeCache.GetCacheItem(
+            "SgfDevs.MemberDirectory.EligibleCount",
+            () => EligibleMembers().Count(),
+            timeout: TimeSpan.FromMinutes(1),
+            isSliding: false);
         if (ids.Length == 0)
         {
             return new DirectoryResponse(total, []);
